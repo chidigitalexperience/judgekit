@@ -7,3 +7,4 @@ functions/lib/
 
 # Real export data: never commit. Keep the file locally for tests.
 fixtures/
+*.tsbuildinfo
