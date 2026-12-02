@@ -1,0 +1,67 @@
+# Repository snapshot: pins each submission's repo at HEAD after the deadline.
+#
+# On 5 Dec 2026 a chair uploads the final export just after 11:59 UTC, then
+# runs this workflow by hand (Actions > snapshot > Run workflow). The scheduled
+# run at 12:30 UTC is only a safety net: in "pending" mode it does nothing for
+# submissions that are already pinned.
+#
+# THIS REPOSITORY IS PUBLIC. The repo list comes from the app at run time and
+# results go back to the app. Nothing about submissions is committed, uploaded
+# as an artifact or printed: logs show submission IDs and counts only.
+#
+# Needs:  secret   SNAPSHOT_SECRET          (same value as in Firebase Secret Manager)
+#         variable JUDGEKIT_FUNCTIONS_URL   https://europe-west2-<project-id>.cloudfunctions.net
+
+name: snapshot
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'pending = not yet pinned or last run did not pass; all = every submission (keeps existing pins)'
+        type: choice
+        options: [pending, all]
+        default: pending
+  schedule:
+    - cron: '30 12 5 12 *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Skip scheduled runs outside the 2026 deadline
+        id: gate
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%Y-%m-%d)" != "2026-12-05" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Scheduled run outside 5 Dec 2026: nothing to do."
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          sparse-checkout: snapshot
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          node-version: 22
+
+      - name: Snapshot repositories
+        if: steps.gate.outputs.run == 'true'
+        env:
+          JUDGEKIT_FUNCTIONS_URL: ${{ vars.JUDGEKIT_FUNCTIONS_URL }}
+          SNAPSHOT_SECRET: ${{ secrets.SNAPSHOT_SECRET }}
+          SNAPSHOT_MODE: ${{ inputs.mode || 'pending' }}
+        run: node snapshot/run.mjs

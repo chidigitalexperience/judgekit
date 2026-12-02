@@ -1,0 +1,20 @@
+{
+  "name": "judgekit",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "vitest run snapshot",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-judgekit \"vitest run tests\"",
+    "test:snapshot-e2e": "npm --prefix functions run build && firebase emulators:exec --only functions,firestore,storage --project demo-judgekit \"node tests/e2e-snapshot.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "^12.19.0",
+    "firebase-tools": "^15.37.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

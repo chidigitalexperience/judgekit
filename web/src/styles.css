@@ -1,0 +1,68 @@
+/* Tokens from design/README.md. System fonts only: no web fonts (China access). */
+:root {
+  --navy: #294270;
+  --blue: #0a5794;
+  --yellow: #f4b32b;
+  --text: #232323;
+  --muted: #55606b;
+  --border: #d8dee3;
+  --bg-alt: #f4f6f8;
+  --error: #b8393a;
+  --ok: #2e7d4f;
+  --radius: 6px;
+  --radius-lg: 14px;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  color: var(--text);
+  line-height: 1.5;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1 { color: var(--navy); font-size: 1.6rem; }
+a { color: var(--blue); }
+:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+
+.page { max-width: 72rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+.page.narrow { max-width: 32rem; }
+.muted { color: var(--muted); }
+.small { font-size: 0.85rem; color: var(--muted); }
+
+.bar {
+  display: flex; gap: 1.5rem; align-items: center; flex-wrap: wrap;
+  background: var(--navy); color: #fff; padding: 0.5rem 1rem;
+}
+.bar nav { display: flex; gap: 1rem; flex: 1; }
+.bar a { color: #fff; text-decoration: none; padding: 0.5rem 0; border-bottom: 3px solid transparent; }
+.bar a.active { border-bottom-color: var(--yellow); }
+.bar .who { font-size: 0.9rem; }
+
+button {
+  font: inherit; min-height: 44px; padding: 0.4rem 1rem; cursor: pointer;
+  border: 1px solid var(--border); border-radius: var(--radius); background: #fff; color: var(--text);
+}
+button.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+.bar button { min-height: 32px; padding: 0.2rem 0.6rem; }
+.file { display: inline-flex; gap: 0.5rem; align-items: center; min-height: 44px; }
+
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; vertical-align: top; padding: 0.5rem; border-bottom: 1px solid var(--border); }
+th { background: var(--bg-alt); }
+tr.dim td { color: var(--muted); }
+
+.tag {
+  display: inline-block; padding: 0 0.5rem; margin-right: 0.3rem; border-radius: var(--radius);
+  font-size: 0.8rem; border: 1px solid var(--border); background: var(--bg-alt); white-space: nowrap;
+}
+.tag.passed, .tag.new { border-color: var(--ok); color: var(--ok); }
+.tag.failed { border-color: var(--error); color: var(--error); }
+.tag.errored, .tag.flag, .tag.resubmission, .tag.changed { border-color: #a36b00; color: #7a5000; background: #fff6e0; }
+.tag.running { border-color: var(--blue); color: var(--blue); }
+
+.notice { padding: 0.75rem 1rem; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg-alt); }
+.notice.error { border-color: var(--error); color: var(--error); background: #fdf3f3; }
+.notice.ok { border-color: var(--ok); background: #f1f8f4; }
+
+ul.issues { margin: 0; padding-left: 1rem; }
+ul.issues li.fail { color: var(--error); }
+ul.issues li.flag { color: #7a5000; }

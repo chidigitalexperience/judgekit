@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Chairs: Google sign-in, verified email on the allowed list in
+    // config/admins { emails: [...] } (lower-case), editable only in the console.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower()
+             in get(/databases/$(database)/documents/config/admins).data.emails;
+    }
+
+    match /config/admins {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Upload writes submissions from the admin page; ID counter lives in meta.
+    match /submissions/{id} {
+      allow read, write: if isAdmin();
+    }
+    // Snapshot and check run history: written only by functions.
+    match /submissions/{id}/runs/{runId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /meta/counters {
+      allow read, write: if isAdmin();
+    }
+
+    // Everything else (packs, audits, judges, tasks, reviews) is denied until
+    // its milestone adds a rule.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

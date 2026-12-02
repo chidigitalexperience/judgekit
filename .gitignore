@@ -1,0 +1,9 @@
+node_modules/
+.secret.local
+*.log
+.firebase/
+web/dist/
+functions/lib/
+
+# Real export data: never commit. Keep the file locally for tests.
+fixtures/

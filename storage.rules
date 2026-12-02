@@ -1,0 +1,10 @@
+rules_version = '2';
+// Deny everything. Snapshot archives and audit outputs are written by Cloud
+// Functions (Admin SDK) and served to chairs through functions when needed.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
