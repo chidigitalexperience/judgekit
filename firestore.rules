@@ -30,7 +30,14 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // Everything else (packs, audits, judges, tasks, reviews) is denied until
+    // Judge-facing copy of each submission, written only by functions.
+    // Judge read access (allowedJudges) arrives with milestone 5.
+    match /packs/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Everything else (audits, judges, tasks, reviews) is denied until
     // its milestone adds a rule.
     match /{document=**} {
       allow read, write: if false;

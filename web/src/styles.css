@@ -66,3 +66,11 @@ tr.dim td { color: var(--muted); }
 ul.issues { margin: 0; padding-left: 1rem; }
 ul.issues li.fail { color: var(--error); }
 ul.issues li.flag { color: #7a5000; }
+
+button.link { min-height: 32px; padding: 0.1rem 0.5rem; font-size: 0.85rem; background: none; color: var(--blue); }
+.check { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: baseline; }
+.check .small { flex-basis: 100%; }
+.small.error, .small.fail { color: var(--error); }
+.small.flag { color: #7a5000; }
+.tag.none { color: var(--muted); }
+th { white-space: nowrap; }

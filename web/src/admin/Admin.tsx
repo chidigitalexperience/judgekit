@@ -4,6 +4,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { NavLink, Navigate, Route, Routes } from 'react-router';
 import { auth, db } from '../firebase';
 import ImportPage from './ImportPage';
+import SubmissionDetail from './SubmissionDetail';
 import SubmissionsPage from './SubmissionsPage';
 
 type Gate = { state: 'loading' } | { state: 'signedOut' } | { state: 'denied'; email: string } | { state: 'ok'; user: User } | { state: 'error'; message: string };
@@ -77,6 +78,7 @@ export default function Admin() {
       <main className="page">
         <Routes>
           <Route path="submissions" element={<SubmissionsPage />} />
+          <Route path="submissions/:id" element={<SubmissionDetail />} />
           <Route path="import" element={<ImportPage />} />
           <Route path="*" element={<Navigate to="submissions" replace />} />
         </Routes>

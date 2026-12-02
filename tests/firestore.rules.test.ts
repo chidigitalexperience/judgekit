@@ -68,9 +68,15 @@ describe('chair on the allowed list', () => {
     await assertFails(setDoc(doc(db, 'submissions/DX-001/runs/r2'), { status: 'passed' }));
   });
 
+  it('can read packs but not write them (functions only)', async () => {
+    const db = env.authenticatedContext('chair', chair).firestore();
+    await assertSucceeds(getDoc(doc(db, 'packs/DX-001')));
+    await assertFails(setDoc(doc(db, 'packs/DX-001'), { app_name: 'x' }));
+  });
+
   it('cannot yet touch collections from later milestones', async () => {
     const db = env.authenticatedContext('chair', chair).firestore();
-    await assertFails(getDoc(doc(db, 'packs/DX-001')));
+    await assertFails(getDoc(doc(db, 'audits/DX-001')));
     await assertFails(setDoc(doc(db, 'tasks/t1'), { judgeId: 'j1' }));
   });
 });
@@ -102,5 +108,6 @@ describe('not a chair', () => {
       .firestore();
     await assertFails(getDoc(doc(db, 'submissions/DX-001')));
     await assertFails(getDoc(doc(db, 'config/admins')));
+    await assertFails(getDoc(doc(db, 'packs/DX-001')));
   });
 });

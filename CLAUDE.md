@@ -15,5 +15,7 @@ The build brief lives in the sibling folder `../judgekit-brief` (spec, rubric, d
 - `npm test`: snapshot runner unit tests
 - `npm run test:rules`: Firestore rules tests in the emulator (needs Java)
 - `npm run test:snapshot-e2e`: snapshot loop against the emulators (needs network to github.com)
+- `npm run test:intake-e2e`: intake checks, packs and re-runs against the emulators (local stand-in sites; `functions/.env.local` is emulator-only)
+- `cd functions && npm test`: intake check unit tests
 - `cd web && npm test`: import logic tests
 - `cd web && npm run dev`: admin app against the emulators (`.env.development`)

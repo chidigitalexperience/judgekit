@@ -46,6 +46,8 @@ async function list(path) {
   const r = await fetch(`${FS}/${path}`, { headers: owner });
   return (await r.json()).documents ?? [];
 }
+/** Snapshot runs only: intake checks also write run history for these submissions. */
+const snapshotRuns = async (id) => (await list(`submissions/${id}/runs`)).filter((d) => d.name.split('/').pop().startsWith('snapshot-'));
 
 function runSnapshot(mode) {
   return execFileSync('node', ['snapshot/run.mjs'], {
@@ -96,7 +98,7 @@ assert.equal(s4.pinnedSha, s1.pinnedSha);
 assert.match(s4.snapshot.note, /trimmed/);
 console.log('ok   DX-004 passed, same SHA as DX-001, URL trim noted');
 
-assert.equal((await list('submissions/DX-001/runs')).length, 1);
+assert.equal((await snapshotRuns('DX-001')).length, 1);
 console.log('ok   run history written');
 
 // 3. Storage holds the archive.
@@ -114,7 +116,7 @@ out = runSnapshot('all');
 const again = await get('submissions/DX-001');
 assert.equal(again.pinnedSha, s1.pinnedSha);
 assert.equal(again.snapshot.archive.uploaded, true);
-assert.equal((await list('submissions/DX-001/runs')).length, 2);
+assert.equal((await snapshotRuns('DX-001')).length, 2);
 console.log('ok   "all" re-run keeps the pin, adds run history, reuses stored archive');
 
 console.log('\nall snapshot e2e checks passed');
