@@ -1,0 +1,102 @@
+# Audit scans: scanners on each pinned source archive, and a live-app check.
+#
+# Run by hand after the snapshot (Actions > scan > Run workflow).
+#   pending  submissions never scanned, errored, re-pinned, or marked for
+#            re-run in the admin pages
+#   all      every pinned submission
+#   ids      only these (comma-separated, e.g. DX-001,DX-004), even if done
+#
+# THIS REPOSITORY IS PUBLIC. The submission list comes from the app at run
+# time; results go back to the app and to private Storage. Logs show
+# submission IDs and counts only. Nothing is uploaded as an artifact.
+# The team's code is only read: never installed, built or run. Scanners run in
+# pinned containers with the code mounted read-only (see audit/tools.mjs).
+#
+# Needs:  secret   SNAPSHOT_SECRET          (same value as in Firebase Secret Manager)
+#         variable JUDGEKIT_FUNCTIONS_URL   https://europe-west2-<project-id>.cloudfunctions.net
+
+name: scan
+
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: Which jobs to run
+        type: choice
+        options: [both, scanners, live-app]
+        default: both
+      mode:
+        description: 'pending = not yet done, errored or marked for re-run; all = every submission'
+        type: choice
+        options: [pending, all]
+        default: pending
+      ids:
+        description: 'Optional: only these IDs, comma-separated (overrides mode)'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scan-${{ inputs.jobs }}
+  cancel-in-progress: false
+
+jobs:
+  scanners:
+    if: inputs.jobs != 'live-app'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch scanner images
+        # Pinned by digest in audit/tools.mjs; licensee has no published image,
+        # so it is built from a pinned Ruby base.
+        run: |
+          set -euo pipefail
+          node -e "import('./audit/tools.mjs').then(m => console.log(Object.entries(m.IMAGES).filter(([k]) => k !== 'licensee').map(([, v]) => v).join('\n')))" \
+            | xargs -n1 docker pull --quiet > /dev/null
+          docker build --quiet -t judgekit-licensee:10.1.0 -f audit/docker/licensee.Dockerfile audit/docker > /dev/null
+
+      - name: Scan pinned archives
+        env:
+          JUDGEKIT_FUNCTIONS_URL: ${{ vars.JUDGEKIT_FUNCTIONS_URL }}
+          SNAPSHOT_SECRET: ${{ secrets.SNAPSHOT_SECRET }}
+          AUDIT_MODE: ${{ inputs.mode }}
+          AUDIT_IDS: ${{ inputs.ids }}
+        run: node audit/scan.mjs
+
+  live-app:
+    if: inputs.jobs != 'scanners'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright, axe-core and Lighthouse
+        run: |
+          npm ci --prefix audit --no-audit --no-fund
+          npx --prefix audit playwright install --with-deps chromium > /dev/null
+
+      - name: Check live apps
+        env:
+          JUDGEKIT_FUNCTIONS_URL: ${{ vars.JUDGEKIT_FUNCTIONS_URL }}
+          SNAPSHOT_SECRET: ${{ secrets.SNAPSHOT_SECRET }}
+          AUDIT_MODE: ${{ inputs.mode }}
+          AUDIT_IDS: ${{ inputs.ids }}
+        run: node audit/live.mjs

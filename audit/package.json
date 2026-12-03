@@ -1,0 +1,20 @@
+{
+  "name": "judgekit-audit",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "Audit runners: scanners and live-app check (GitHub Actions), AI pass (chairs' machines). The AI pass needs no install.",
+  "scripts": {
+    "scan": "node scan.mjs",
+    "live": "node live.mjs",
+    "ai": "node judgekit-audit.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "lighthouse": "13.7.0",
+    "playwright": "1.65.2"
+  }
+}

@@ -134,6 +134,7 @@ export const onSubmissionWritten = onDocumentWritten(
 
     if (!after) {
       await packRef.delete();
+      await db.recursiveDelete(db.doc(`audits/${id}`));
       return;
     }
 
@@ -151,7 +152,7 @@ export const onSubmissionWritten = onDocumentWritten(
 
 // ---------------------------------------------------------------- re-runs
 
-async function assertChair(req: CallableRequest) {
+export async function assertChair(req: CallableRequest) {
   const t = req.auth?.token;
   if (!t || t.firebase?.sign_in_provider !== 'google.com' || t.email_verified !== true || !t.email) {
     throw new HttpsError('permission-denied', 'Chairs only');

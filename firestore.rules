@@ -37,7 +37,17 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Everything else (audits, judges, tasks, reviews) is denied until
+    // Audit results and history, written only by ingestAudit / requestAudit.
+    match /audits/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /audits/{id}/runs/{runId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Everything else (judges, tasks, reviews) is denied until
     // its milestone adds a rule.
     match /{document=**} {
       allow read, write: if false;

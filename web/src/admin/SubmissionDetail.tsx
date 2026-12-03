@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 import { db } from '../firebase';
 import { CHECKS, rerunChecks } from './callables';
 import { CheckCell, when } from './CheckCell';
+import { AuditReport } from './AuditReport';
 
 /** One submission: every check with detail, and the full run history. */
 export default function SubmissionDetail() {
@@ -11,12 +12,23 @@ export default function SubmissionDetail() {
   const [sub, setSub] = useState<DocumentData | null | undefined>(undefined);
   const [runs, setRuns] = useState<({ id: string } & DocumentData)[]>([]);
   const [busy, setBusy] = useState(false);
+  const [audit, setAudit] = useState<DocumentData | undefined>(undefined);
+  const [auditRuns, setAuditRuns] = useState<({ id: string } & DocumentData)[]>([]);
 
   useEffect(() => onSnapshot(doc(db, 'submissions', id), (d) => setSub(d.exists() ? d.data() : null)), [id]);
   useEffect(
     () =>
       onSnapshot(query(collection(db, 'submissions', id, 'runs'), orderBy('at', 'desc'), limit(200)), (snap) =>
         setRuns(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      ),
+    [id],
+  );
+
+  useEffect(() => onSnapshot(doc(db, 'audits', id), (d) => setAudit(d.data())), [id]);
+  useEffect(
+    () =>
+      onSnapshot(query(collection(db, 'audits', id, 'runs'), orderBy('at', 'desc'), limit(200)), (snap) =>
+        setAuditRuns(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
       ),
     [id],
   );
@@ -89,6 +101,8 @@ export default function SubmissionDetail() {
         </tbody>
       </table>
 
+      <AuditReport id={id} audit={audit} sub={sub} />
+
       <h2>Links</h2>
       <ul>
         {(['app_url', 'video_url', 'icon_url', 'repo_url'] as const).map((k) => (
@@ -106,7 +120,7 @@ export default function SubmissionDetail() {
       </ul>
 
       <h2>Run history</h2>
-      {runs.length === 0 ? (
+      {runs.length + auditRuns.length === 0 ? (
         <p className="muted">No runs yet.</p>
       ) : (
         <table>
@@ -120,16 +134,24 @@ export default function SubmissionDetail() {
             </tr>
           </thead>
           <tbody>
-            {runs.map((r) => (
+            {[...runs, ...auditRuns.map((r): DocumentData => ({ ...r, kind: `audit:${r.kind}` }))]
+              .sort((a, b) => (b.at?.toMillis?.() ?? 0) - (a.at?.toMillis?.() ?? 0))
+              .map((r) => (
               <tr key={r.id}>
                 <td>{r.at?.toDate ? when(r.at.toDate().toISOString()) : '—'}</td>
-                <td>{r.kind === 'check' ? `${r.name} check` : r.kind}</td>
+                <td>{r.kind === 'check' ? `${r.name} check` : String(r.kind).startsWith('audit:') ? `${{ 'audit:scan': 'scanners', 'audit:live': 'live app', 'audit:ai': 'AI pass' }[r.kind as string] ?? r.kind}` : r.kind}</td>
                 <td>
                   <span className={`tag ${r.status}`}>{r.status}</span>
                   {r.attempts > 1 && <span className="small"> retried</span>}
                 </td>
                 <td className="small">
                   {r.detail ?? r.error ?? (r.sha ? `commit ${String(r.archivedSha ?? r.sha).slice(0, 10)}` : '')}
+                  {r.logUrl && (
+                    <>
+                      {' '}
+                      <a href={r.logUrl} target="_blank" rel="noreferrer noopener">log</a>
+                    </>
+                  )}
                   {r.manual && <div>{r.manual}</div>}
                 </td>
                 <td className="small">{r.trigger ?? r.runId ?? ''}</td>

@@ -17,3 +17,14 @@ export const rerunChecks = httpsCallable<
   { ids?: string[]; checks?: CheckName[]; onlyErrored?: boolean },
   { ran: number; passed: number; failed: number; errored: number }
 >(functions, 'rerunChecks', { timeout: 540_000 });
+
+export type AuditKind = 'scan' | 'live' | 'ai';
+export const AUDIT_JOBS: { kind: AuditKind; label: string; queuedHint: string }[] = [
+  { kind: 'scan', label: 'Scanners', queuedHint: 'Queued: run the scan workflow (scanners) in GitHub Actions.' },
+  { kind: 'live', label: 'Live app', queuedHint: 'Queued: run the scan workflow (live-app) in GitHub Actions.' },
+  { kind: 'ai', label: 'AI pass', queuedHint: 'Queued: picked up by the next npm run audit.' },
+];
+export const SCAN_WORKFLOW_URL = 'https://github.com/chidigitalexperience/judgekit/actions/workflows/scan.yml';
+
+export const requestAudit = httpsCallable<{ ids?: string[]; kinds?: AuditKind[]; onlyErrored?: boolean }, { queued: number }>(functions, 'requestAudit');
+export const auditArtifact = httpsCallable<{ path: string }, { contentType: string; base64: string }>(functions, 'auditArtifact');

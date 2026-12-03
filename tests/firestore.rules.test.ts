@@ -31,6 +31,8 @@ beforeEach(async () => {
     await setDoc(doc(db, 'submissions/DX-001'), { team: 'Team Alpha', lead_email: 'lead@example.org' });
     await setDoc(doc(db, 'submissions/DX-001/runs/r1'), { kind: 'snapshot', status: 'passed' });
     await setDoc(doc(db, 'packs/DX-001'), { app_name: 'Alpha App' });
+    await setDoc(doc(db, 'audits/DX-001'), { scan: { status: 'passed' } });
+    await setDoc(doc(db, 'audits/DX-001/runs/scan-r1'), { kind: 'scan', status: 'passed' });
   });
 });
 
@@ -40,6 +42,7 @@ describe('signed out', () => {
     await assertFails(getDoc(doc(db, 'config/admins')));
     await assertFails(getDoc(doc(db, 'submissions/DX-001')));
     await assertFails(getDoc(doc(db, 'packs/DX-001')));
+    await assertFails(getDoc(doc(db, 'audits/DX-001')));
   });
 });
 
@@ -74,9 +77,16 @@ describe('chair on the allowed list', () => {
     await assertFails(setDoc(doc(db, 'packs/DX-001'), { app_name: 'x' }));
   });
 
+  it('can read audits and their history but not write them (functions only)', async () => {
+    const db = env.authenticatedContext('chair', chair).firestore();
+    await assertSucceeds(getDoc(doc(db, 'audits/DX-001')));
+    await assertSucceeds(getDoc(doc(db, 'audits/DX-001/runs/scan-r1')));
+    await assertFails(setDoc(doc(db, 'audits/DX-001'), { scan: { status: 'passed', wanted: true } }));
+    await assertFails(setDoc(doc(db, 'audits/DX-001/runs/x'), { kind: 'scan' }));
+  });
+
   it('cannot yet touch collections from later milestones', async () => {
     const db = env.authenticatedContext('chair', chair).firestore();
-    await assertFails(getDoc(doc(db, 'audits/DX-001')));
     await assertFails(setDoc(doc(db, 'tasks/t1'), { judgeId: 'j1' }));
   });
 });
@@ -109,5 +119,6 @@ describe('not a chair', () => {
     await assertFails(getDoc(doc(db, 'submissions/DX-001')));
     await assertFails(getDoc(doc(db, 'config/admins')));
     await assertFails(getDoc(doc(db, 'packs/DX-001')));
+    await assertFails(getDoc(doc(db, 'audits/DX-001')));
   });
 });

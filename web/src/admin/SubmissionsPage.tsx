@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { collection, onSnapshot, orderBy, query, type DocumentData } from 'firebase/firestore';
 import { Link } from 'react-router';
 import { db } from '../firebase';
-import { CHECKS, rerunChecks } from './callables';
+import { AUDIT_JOBS, CHECKS, requestAudit, rerunChecks } from './callables';
 import { CheckCell } from './CheckCell';
+import { AuditCell } from './AuditCell';
 
 type Row = { id: string } & DocumentData;
 
@@ -12,6 +13,7 @@ export default function SubmissionsPage() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [bulk, setBulk] = useState<string | null>(null);
+  const [audits, setAudits] = useState<Record<string, DocumentData>>({});
 
   useEffect(
     () =>
@@ -22,12 +24,33 @@ export default function SubmissionsPage() {
       ),
     [],
   );
+  useEffect(
+    () =>
+      onSnapshot(
+        collection(db, 'audits'),
+        (snap) => setAudits(Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]))),
+        (err) => setError(String(err)),
+      ),
+    [],
+  );
 
   if (error) return <p className="notice error">{error}</p>;
   if (!rows) return <p>Loading…</p>;
 
   const pinned = rows.filter((r) => r.pinnedSha).length;
   const errored = rows.reduce((n, r) => n + CHECKS.filter((c) => r.checks?.[c.name]?.status === 'errored').length, 0);
+
+  const auditErrored = Object.values(audits).reduce((n, a) => n + AUDIT_JOBS.filter((j) => a[j.kind]?.status === 'errored' && !a[j.kind]?.wanted).length, 0);
+
+  async function queueAuditErrored() {
+    setBulk('Queueing errored audit jobs…');
+    try {
+      const { data } = await requestAudit({ onlyErrored: true });
+      setBulk(`Queued ${data.queued} errored audit job${data.queued === 1 ? '' : 's'}. Scanner and live-app jobs need the scan workflow run; AI jobs the next npm run audit.`);
+    } catch (err) {
+      setBulk(`Queueing failed: ${(err as Error).message}`);
+    }
+  }
 
   async function rerunErrored() {
     setBulk('Re-running errored checks…');
@@ -46,6 +69,10 @@ export default function SubmissionsPage() {
         {rows.length} submissions · {pinned} pinned · {errored} errored check{errored === 1 ? '' : 's'}{' '}
         <button onClick={rerunErrored} disabled={errored === 0 || bulk === 'Re-running errored checks…'}>
           Re-run all errored
+        </button>{' '}
+        · {auditErrored} errored audit job{auditErrored === 1 ? '' : 's'}{' '}
+        <button onClick={queueAuditErrored} disabled={auditErrored === 0}>
+          Queue errored audit jobs
         </button>
       </p>
       {bulk && <p className="notice" role="status">{bulk}</p>}
@@ -61,6 +88,9 @@ export default function SubmissionsPage() {
                 <th key={c.name}>{c.label}</th>
               ))}
               <th>Repo snapshot</th>
+              {AUDIT_JOBS.map((j) => (
+                <th key={j.kind}>{j.label}</th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -102,6 +132,11 @@ export default function SubmissionsPage() {
                     <span className="tag none">not run</span>
                   )}
                 </td>
+                {AUDIT_JOBS.map((j) => (
+                  <td key={j.kind}>
+                    <AuditCell id={r.id} kind={j.kind} job={audits[r.id]?.[j.kind]} compact />
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>

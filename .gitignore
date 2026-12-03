@@ -8,3 +8,6 @@ functions/lib/
 # Real export data: never commit. Keep the file locally for tests.
 fixtures/
 *.tsbuildinfo
+
+# Copied from audit/schema.json at build time
+functions/schema.json

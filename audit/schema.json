@@ -1,0 +1,65 @@
+{
+  "type": "object",
+  "required": ["how_it_works", "stack", "functional_vs_mocked", "personal_data", "ai_components", "worth_checking", "injection_attempts"],
+  "properties": {
+    "how_it_works": { "type": "string" },
+    "stack": { "type": "array", "items": { "type": "string" } },
+    "functional_vs_mocked": {
+      "type": "object",
+      "required": ["working", "mocked", "matches_team_notes"],
+      "properties": {
+        "working": { "type": "array", "items": { "type": "string" } },
+        "mocked": { "type": "array", "items": { "type": "string" } },
+        "matches_team_notes": { "enum": ["yes", "partly", "no", "no_notes"] }
+      }
+    },
+    "personal_data": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["data", "kept_where", "sent_to", "declared", "evidence"],
+        "properties": {
+          "data": { "type": "string" },
+          "kept_where": { "enum": ["device", "team_server", "third_party", "unclear"] },
+          "kept_detail": { "type": "string" },
+          "sent_to": { "type": "array", "items": { "type": "string" } },
+          "declared": { "enum": ["yes", "no", "unclear"] },
+          "evidence": { "type": "array", "items": { "$ref": "#/$defs/loc" } }
+        }
+      }
+    },
+    "ai_components": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["service", "user_data_sent", "key_location"],
+        "properties": {
+          "service": { "type": "string" },
+          "user_data_sent": { "type": "string" },
+          "key_location": { "enum": ["server", "client", "none", "unclear"] },
+          "evidence": { "type": "array", "items": { "$ref": "#/$defs/loc" } }
+        }
+      }
+    },
+    "worth_checking": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["summary", "kind", "location"],
+        "properties": {
+          "summary": { "type": "string" },
+          "kind": { "enum": ["declaration_mismatch", "exposed_secret", "security", "licence", "other"] },
+          "location": { "$ref": "#/$defs/loc" }
+        }
+      }
+    },
+    "injection_attempts": { "type": "array", "items": { "$ref": "#/$defs/loc" } }
+  },
+  "$defs": {
+    "loc": {
+      "type": "object",
+      "required": ["file", "line"],
+      "properties": { "file": { "type": "string" }, "line": { "type": "integer" }, "note": { "type": "string" } }
+    }
+  }
+}
