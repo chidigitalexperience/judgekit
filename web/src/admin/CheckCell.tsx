@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { rerunChecks, type CheckName } from './callables';
+import { CHECK_URL_LABEL, ExtLink, safeHref } from './ExtLink';
 
 export type CheckState = {
   status?: 'running' | 'passed' | 'failed' | 'errored';
@@ -12,7 +13,7 @@ export type CheckState = {
 export const when = (iso?: string) => (iso ? iso.replace('T', ' ').slice(0, 16) + ' UTC' : '');
 
 /** One check's status, detail and a re-run button. */
-export function CheckCell({ id, name, check, compact }: { id: string; name: CheckName; check?: CheckState; compact?: boolean }) {
+export function CheckCell({ id, name, check, compact, url }: { id: string; name: CheckName; check?: CheckState; compact?: boolean; url?: unknown }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const status = busy ? 'running' : (check?.status ?? 'none');
@@ -33,9 +34,14 @@ export function CheckCell({ id, name, check, compact }: { id: string; name: Chec
     <div className="check">
       <span className={`tag ${status}`}>{status === 'none' ? 'not run' : status}</span>
       {check?.manual && status !== 'running' && <span className="tag flag" title={check.manual}>check by hand</span>}
+      {safeHref(url) && (
+        <ExtLink href={url} className="small">
+          {CHECK_URL_LABEL[name]} ↗
+        </ExtLink>
+      )}
       {!compact && check?.detail && <div className="small">{check.detail}</div>}
       {compact && check?.detail && status !== 'passed' && status !== 'running' && <div className="small">{check.detail}</div>}
-      {!compact && check?.manual && <div className="small">{check.manual}</div>}
+      {check?.manual && status !== 'running' && <div className="small flag">{check.manual}</div>}
       {!compact && check?.ranAt && (
         <div className="small">
           {when(check.ranAt)}

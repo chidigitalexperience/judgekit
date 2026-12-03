@@ -115,7 +115,17 @@ export function AuditReport({ id, audit, sub }: { id: string; audit?: DocumentDa
                     {k === 'licence' && (
                       <div className="small">
                         Declared: “{sub.licence_declared || '—'}” · found: {scan.summary?.licences?.join(', ') || 'none'}
-                        {scan.summary?.licenceFiles?.length ? ` in ${scan.summary.licenceFiles.join(', ')}` : ''}
+                        {scan.summary?.licenceFiles?.length > 0 && (
+                          <>
+                            {' in '}
+                            {scan.summary.licenceFiles.map((f: string, i: number) => (
+                              <span key={f}>
+                                {i > 0 && ', '}
+                                <Where loc={{ file: f }} repo={repo} sha={scan.sha} />
+                              </span>
+                            ))}
+                          </>
+                        )}
                       </div>
                     )}
                     {k === 'secrets' && scan.summary?.secrets?.length > 0 && (

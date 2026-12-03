@@ -5,6 +5,7 @@ import { db } from '../firebase';
 import { AUDIT_JOBS, CHECKS, requestAudit, rerunChecks } from './callables';
 import { CheckCell } from './CheckCell';
 import { AuditCell } from './AuditCell';
+import { CHECK_URL_FIELD, ExtLink, safeHref } from './ExtLink';
 
 type Row = { id: string } & DocumentData;
 
@@ -116,7 +117,7 @@ export default function SubmissionsPage() {
                 </td>
                 {CHECKS.map((c) => (
                   <td key={c.name}>
-                    <CheckCell id={r.id} name={c.name} check={r.checks?.[c.name]} compact />
+                    <CheckCell id={r.id} name={c.name} check={r.checks?.[c.name]} url={r[CHECK_URL_FIELD[c.name]]} compact />
                   </td>
                 ))}
                 <td>
@@ -124,6 +125,13 @@ export default function SubmissionsPage() {
                     <>
                       <span className={`tag ${r.snapshot.status}`}>{r.snapshot.status}</span>
                       {r.pinnedSha && <code className="small">{String(r.pinnedSha).slice(0, 10)}</code>}
+                      {safeHref(r.repo_url) && (
+                        <div>
+                          <ExtLink href={r.repo_url} className="small">
+                            Open repo ↗
+                          </ExtLink>
+                        </div>
+                      )}
                       {r.snapshot.status !== 'passed' && r.snapshot.error && (
                         <div className="small">{String(r.snapshot.error).split('\n')[0].slice(0, 80)}</div>
                       )}

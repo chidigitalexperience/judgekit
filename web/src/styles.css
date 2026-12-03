@@ -74,3 +74,6 @@ button.link { min-height: 32px; padding: 0.1rem 0.5rem; font-size: 0.85rem; back
 .small.flag { color: #7a5000; }
 .tag.none { color: var(--muted); }
 th { white-space: nowrap; }
+table.links { width: auto; margin-bottom: 1rem; }
+table.links th { background: none; padding-left: 0; }
+table.links td { word-break: break-all; }

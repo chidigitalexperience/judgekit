@@ -5,8 +5,24 @@ import { db } from '../firebase';
 import { CHECKS, rerunChecks } from './callables';
 import { CheckCell, when } from './CheckCell';
 import { AuditReport } from './AuditReport';
+import { CHECK_URL_FIELD, ExtLink } from './ExtLink';
 
-/** One submission: every check with detail, and the full run history. */
+/** The repository as it was at the pinned commit (GitHub, GitLab, Codeberg). */
+function pinnedTreeUrl(repoUrl: string | undefined, sha: string): string | null {
+  try {
+    const u = new URL(String(repoUrl));
+    const p = u.pathname.replace(/\.git$/, '').split('/').filter(Boolean);
+    if (p.length < 2) return null;
+    if (u.hostname === 'github.com') return `https://github.com/${p[0]}/${p[1]}/tree/${sha}`;
+    if (u.hostname === 'codeberg.org') return `https://codeberg.org/${p[0]}/${p[1]}/src/commit/${sha}`;
+    if (u.hostname === 'gitlab.com') return `https://gitlab.com/${p.join('/')}/-/tree/${sha}`;
+  } catch {
+    /* not a URL */
+  }
+  return null;
+}
+
+/** One submission: links, every check with detail, the audit, and the full run history. */
 export default function SubmissionDetail() {
   const { id = '' } = useParams();
   const [sub, setSub] = useState<DocumentData | null | undefined>(undefined);
@@ -58,6 +74,32 @@ export default function SubmissionDetail() {
         {sub.form_ids?.length > 1 && ` (replaces ${sub.form_ids.filter((f: string) => f !== sub.form_id).join(', ')})`}
       </p>
 
+      <table className="links">
+        <tbody>
+          {(
+            [
+              ['App', 'app_url'],
+              ['Video', 'video_url'],
+              ['Icon', 'icon_url'],
+              ['Repository', 'repo_url'],
+            ] as const
+          ).map(([label, k]) => (
+            <tr key={k}>
+              <th>{label}</th>
+              <td>
+                <ExtLink href={sub[k]} />
+                {k === 'repo_url' && sub.pinnedSha && (
+                  <>
+                    {' · '}
+                    <ExtLink href={pinnedTreeUrl(sub.repo_url, sub.pinnedSha)}>pinned commit {String(sub.pinnedSha).slice(0, 10)} ↗</ExtLink>
+                  </>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
       <h2>
         Intake checks{' '}
         <button onClick={rerunAll} disabled={busy}>
@@ -81,7 +123,7 @@ export default function SubmissionDetail() {
             <tr key={c.name}>
               <th>{c.label}</th>
               <td>
-                <CheckCell id={id} name={c.name} check={sub.checks?.[c.name]} />
+                <CheckCell id={id} name={c.name} check={sub.checks?.[c.name]} url={sub[CHECK_URL_FIELD[c.name]]} />
               </td>
             </tr>
           ))}
@@ -102,22 +144,6 @@ export default function SubmissionDetail() {
       </table>
 
       <AuditReport id={id} audit={audit} sub={sub} />
-
-      <h2>Links</h2>
-      <ul>
-        {(['app_url', 'video_url', 'icon_url', 'repo_url'] as const).map((k) => (
-          <li key={k}>
-            {k.replace('_url', '')}:{' '}
-            {sub[k] ? (
-              <a href={sub[k]} target="_blank" rel="noreferrer noopener">
-                {sub[k]}
-              </a>
-            ) : (
-              '—'
-            )}
-          </li>
-        ))}
-      </ul>
 
       <h2>Run history</h2>
       {runs.length + auditRuns.length === 0 ? (
