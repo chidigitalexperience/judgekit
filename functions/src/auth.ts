@@ -8,8 +8,10 @@ import type { Request } from 'firebase-functions/https';
 export function hasBearer(req: Request, secret: string): boolean {
   const header = req.get('authorization') ?? '';
   const match = header.match(/^Bearer (.+)$/);
+  // Secrets piped in from `openssl rand` keep a trailing newline; ignore it.
+  secret = (secret ?? '').trim();
   if (!match || !secret) return false;
-  const a = createHash('sha256').update(match[1]).digest();
+  const a = createHash('sha256').update(match[1].trim()).digest();
   const b = createHash('sha256').update(secret).digest();
   return timingSafeEqual(a, b);
 }
