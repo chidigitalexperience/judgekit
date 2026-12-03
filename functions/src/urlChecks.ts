@@ -1,6 +1,8 @@
-// Intake URL checks. Each returns passed / failed / errored with a short
-// detail line for chairs. "failed" means the submission does not meet the
-// rule; "errored" means the check could not finish (never a failure).
+// Intake URL checks. Each returns passed / warning / failed / errored with a
+// short detail line for chairs. "failed" blocks judging until fixed or
+// overridden; "warning" is worth a look but not disqualifying (decided 3 Dec:
+// icon problems, video over 5:00, anything to check by hand); "errored" means
+// the check could not finish (never a failure).
 
 import { imageSize } from 'image-size';
 import { FetchError, type FetchResult, type Options } from './safeFetch.js';
@@ -9,7 +11,7 @@ export type CheckName = 'app' | 'icon' | 'video';
 export const CHECK_NAMES: CheckName[] = ['app', 'icon', 'video'];
 
 export type CheckResult = {
-  status: 'passed' | 'failed' | 'errored';
+  status: 'passed' | 'warning' | 'failed' | 'errored';
   detail: string;
   /** Something a chair should look at by hand, even if the check passed. */
   manual?: string;
@@ -138,7 +140,7 @@ export function iconInRepo(iconUrl: string, repoUrl: string): string | null {
   return null;
 }
 
-export async function checkIcon(iconUrl: string, repoUrl: string, get: Fetcher): Promise<CheckResult> {
+async function iconResult(iconUrl: string, repoUrl: string, get: Fetcher): Promise<CheckResult> {
   if (!iconUrl) return { status: 'failed', detail: 'No icon URL given' };
   const raw = iconInRepo(iconUrl, repoUrl);
   if (!raw) return { status: 'failed', detail: 'Icon is not hosted in the team repository' };
@@ -189,7 +191,7 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '
 
 function durationResult(seconds: number, where: string): CheckResult {
   const data = { seconds };
-  if (seconds > MAX_VIDEO_SECONDS) return { status: 'failed', detail: `${where} video is ${fmt(seconds)}, over 5:00`, data };
+  if (seconds > MAX_VIDEO_SECONDS) return { status: 'warning', detail: `${where} video is ${fmt(seconds)}, over 5:00`, data };
   return { status: 'passed', detail: `${where} video plays without sign-in, ${fmt(seconds)}`, data };
 }
 
@@ -245,4 +247,15 @@ export async function checkVideo(videoUrl: string, get: Fetcher): Promise<CheckR
   } catch (err) {
     return fromError(err, 'Video');
   }
+}
+
+/** Icon problems never block judging (decided 3 Dec): a failed icon is a warning. */
+export async function checkIcon(...args: Parameters<typeof iconResult>): Promise<CheckResult> {
+  const r = await iconResult(...args);
+  return r.status === 'failed' ? { ...r, status: 'warning' } : r;
+}
+
+/** A passed check that still needs a look by hand is a warning. */
+export function withWarning(r: CheckResult): CheckResult {
+  return r.status === 'passed' && r.manual ? { ...r, status: 'warning' } : r;
 }

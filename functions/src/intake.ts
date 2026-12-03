@@ -7,7 +7,7 @@
 //       { ids?: string[], checks?: CheckName[], onlyErrored?: boolean }
 //
 // Each check writes submissions/{id}.checks.<name> =
-//   { status: running|passed|failed|errored, detail, manual?, data?, ranAt, attempts, runId, trigger }
+//   { status: running|passed|warning|failed|errored, detail, manual?, data?, ranAt, attempts, runId, trigger }
 // and one history doc per run in submissions/{id}/runs.
 // An errored check retries once on its own; an error never counts as a failure.
 
@@ -18,7 +18,7 @@ import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/htt
 import { onDocumentWritten } from 'firebase-functions/firestore';
 import { randomUUID } from 'node:crypto';
 import { safeFetch } from './safeFetch.js';
-import { CHECK_NAMES, checkApp, checkIcon, checkVideo, type CheckName, type CheckResult, type Fetcher } from './urlChecks.js';
+import { CHECK_NAMES, checkApp, checkIcon, checkVideo, withWarning, type CheckName, type CheckResult, type Fetcher } from './urlChecks.js';
 
 /** Inputs each check depends on: a change to any of these re-runs it. */
 export const CHECK_INPUTS: Record<CheckName, string[]> = {
@@ -86,6 +86,7 @@ export async function runCheck(id: string, name: CheckName, trigger: string, get
       attempts = 2;
       result = await runOne(name, snap.data()!, get);
     }
+    result = withWarning(result);
   } catch (err) {
     result = { status: 'errored', detail: `Check crashed: ${String(err)}` };
   }
@@ -197,7 +198,7 @@ export const rerunChecks = onCall({ region: REGION, timeoutSeconds: 540, memory:
   logger.info(`rerunChecks by ${chair}: ${todo.length} check(s)`);
 
   const get = fetcher();
-  const results: Record<string, number> = { passed: 0, failed: 0, errored: 0 };
+  const results: Record<string, number> = { passed: 0, warning: 0, failed: 0, errored: 0 };
   // A few at a time, so a bulk re-run does not hammer anyone's site.
   for (let i = 0; i < todo.length; i += 4) {
     const batch = await Promise.all(todo.slice(i, i + 4).map((t) => runCheck(t.id, t.check, `rerun by ${chair}`, get)));

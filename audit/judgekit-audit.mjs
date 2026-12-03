@@ -182,7 +182,7 @@ async function main() {
       tally[res.status] = (tally[res.status] ?? 0) + 1;
       const r = result.report;
       console.log(
-        res.status === 'passed'
+        res.status === 'passed' || res.status === 'warning'
           ? `done · $${cost.toFixed(2)} · ${r.worth_checking.length} worth checking${r.injection_attempts.length ? ` · ${r.injection_attempts.length} injection attempt(s)` : ''}`
           : `${res.status}: ${result.error ?? 'output did not match the schema'}`,
       );

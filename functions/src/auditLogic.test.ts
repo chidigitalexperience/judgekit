@@ -46,27 +46,27 @@ describe('licenceCheck', () => {
     expect(licenceCheck(['MIT'], 'MIT License').status).toBe('passed');
     expect(licenceCheck(['GPL-3.0'], 'GPL-3.0-or-later').status).toBe('passed');
   });
-  it('fails with no licence file', () => expect(licenceCheck([], 'MIT')).toMatchObject({ status: 'failed', detail: expect.stringMatching(/No licence/) }));
-  it('fails a mismatch', () => expect(licenceCheck(['Apache-2.0'], 'MIT')).toMatchObject({ status: 'failed', detail: expect.stringMatching(/does not match the declared MIT/) }));
-  it('fails a licence that is not OSI-approved', () => expect(licenceCheck(['CC-BY-4.0'], 'CC BY 4.0').status).toBe('failed'));
-  it('asks for a manual look at an unrecognised file', () => expect(licenceCheck(['NOASSERTION'], 'MIT')).toMatchObject({ status: 'passed', manual: expect.any(String) }));
+  it('warns with no licence file', () => expect(licenceCheck([], 'MIT')).toMatchObject({ status: 'warning', detail: expect.stringMatching(/No licence/) }));
+  it('warns on a mismatch', () => expect(licenceCheck(['Apache-2.0'], 'MIT')).toMatchObject({ status: 'warning', detail: expect.stringMatching(/does not match the declared MIT/) }));
+  it('warns on a licence that is not OSI-approved', () => expect(licenceCheck(['CC-BY-4.0'], 'CC BY 4.0').status).toBe('warning'));
+  it('asks for a manual look at an unrecognised file', () => expect(licenceCheck(['NOASSERTION'], 'MIT')).toMatchObject({ status: 'warning', manual: expect.any(String) }));
   it('asks for a manual look when the declaration is unclear', () =>
-    expect(licenceCheck(['MIT'], 'open source')).toMatchObject({ status: 'passed', manual: expect.stringMatching(/compare by hand/) }));
+    expect(licenceCheck(['MIT'], 'open source')).toMatchObject({ status: 'warning', manual: expect.stringMatching(/compare by hand/) }));
 });
 
 describe('scanChecks', () => {
   const clean = { secrets: [], deps: [], code: [], licences: ['MIT'] };
   it('passes a clean repo', () => expect(scanChecks(clean, 'MIT').status).toBe('passed'));
-  it('fails on any secret', () => expect(scanChecks({ ...clean, secrets: [{ rule: 'aws', file: 'a.js', line: 1 }] }, 'MIT').checks.secrets.status).toBe('failed'));
-  it('fails on high-severity dependency vulnerabilities only', () => {
+  it('warns on any secret', () => expect(scanChecks({ ...clean, secrets: [{ rule: 'aws', file: 'a.js', line: 1 }] }, 'MIT').checks.secrets.status).toBe('warning'));
+  it('warns on high-severity dependency vulnerabilities only', () => {
     expect(scanChecks({ ...clean, deps: [{ package: 'x', ids: ['GHSA-1'], severity: 5 }] }, 'MIT').status).toBe('passed');
-    expect(scanChecks({ ...clean, deps: [{ package: 'x', ids: ['GHSA-1'], severity: 9.8 }] }, 'MIT').status).toBe('failed');
+    expect(scanChecks({ ...clean, deps: [{ package: 'x', ids: ['GHSA-1'], severity: 9.8 }] }, 'MIT').status).toBe('warning');
   });
-  it('fails on ERROR code findings only', () => {
+  it('warns on ERROR code findings only', () => {
     expect(scanChecks({ ...clean, code: [{ rule: 'r', file: 'a', severity: 'WARNING' }] }, 'MIT').status).toBe('passed');
-    expect(scanChecks({ ...clean, code: [{ rule: 'r', file: 'a', severity: 'ERROR' }] }, 'MIT').status).toBe('failed');
+    expect(scanChecks({ ...clean, code: [{ rule: 'r', file: 'a', severity: 'ERROR' }] }, 'MIT').status).toBe('warning');
   });
-  it('fails on licence', () => expect(scanChecks({ ...clean, licences: [] }, 'MIT').status).toBe('failed'));
+  it('warns on licence (scanner findings never fail the job)', () => expect(scanChecks({ ...clean, licences: [] }, 'MIT').status).toBe('warning'));
 });
 
 describe('cleanScanSummary', () => {

@@ -63,12 +63,12 @@ describe('checkEntry', () => {
   it('passes a clean entry', () => {
     expect(checkEntry(base)).toEqual([]);
   });
-  it('fails an over-length tagline, bad email, late completion; flags a COI', () => {
+  it('fails a bad email and late completion; flags an over-length tagline and a COI', () => {
     const e: Entry = { ...base, tagline: 'x'.repeat(81), lead_email: 'nope', completed: '2026-12-05T12:00:00.000Z', coi_declared: true };
     const issues = checkEntry(e);
     expect(issues.map((i) => [i.field, i.level])).toEqual([
       ['lead_email', 'fail'],
-      ['tagline', 'fail'],
+      ['tagline', 'flag'],
       ['completed', 'fail'],
       ['coi_declared', 'flag'],
     ]);

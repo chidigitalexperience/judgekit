@@ -56,7 +56,7 @@ tr.dim td { color: var(--muted); }
 }
 .tag.passed, .tag.new { border-color: var(--ok); color: var(--ok); }
 .tag.failed { border-color: var(--error); color: var(--error); }
-.tag.errored, .tag.flag, .tag.resubmission, .tag.changed { border-color: #a36b00; color: #7a5000; background: #fff6e0; }
+.tag.warning, .tag.errored, .tag.flag, .tag.resubmission, .tag.changed { border-color: #a36b00; color: #7a5000; background: #fff6e0; }
 .tag.running { border-color: var(--blue); color: var(--blue); }
 
 .notice { padding: 0.75rem 1rem; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg-alt); }
@@ -77,3 +77,28 @@ th { white-space: nowrap; }
 table.links { width: auto; margin-bottom: 1rem; }
 table.links th { background: none; padding-left: 0; }
 table.links td { word-break: break-all; }
+
+/* Status marks (submissions grid). Shape and symbol differ as well as colour. */
+:root { --warn: #8a5a00; --warn-bg: #fff4d6; }
+.mark { display: inline-grid; place-items: center; width: 2rem; height: 2rem; min-height: 0; padding: 0; border-radius: 50%; border: 1px solid var(--border); background: #fff; color: var(--muted); font-weight: 700; line-height: 1; }
+span.mark { width: 1.4rem; height: 1.4rem; font-size: 0.8rem; vertical-align: middle; }
+.mark.passed { border-color: var(--ok); color: var(--ok); background: #eef7f1; }
+.mark.warning { border-color: var(--warn); color: var(--warn); background: var(--warn-bg); border-radius: 4px; }
+.mark.failed { border-color: var(--error); color: #fff; background: var(--error); border-radius: 4px; }
+.mark.errored { border-color: #6b4fa0; color: #6b4fa0; border-style: dashed; }
+.mark.running, .mark.queued { border-color: var(--blue); color: var(--blue); }
+.mark.selected { outline: 3px solid var(--yellow); outline-offset: 1px; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: center; }
+table.grid th.mark-col, table.grid td.mark-col { text-align: center; width: 4.5rem; }
+table.grid th.mark-col { white-space: normal; font-size: 0.85rem; }
+table.grid td { vertical-align: middle; }
+table.grid td.links { font-size: 0.85rem; }
+table.grid td.links a { margin-right: 0.5rem; white-space: nowrap; }
+table.grid tr.open td { background: #fbfcfd; }
+table.grid tr.detail td { background: var(--bg-alt); vertical-align: top; }
+.detail-panel h3 { margin: 0 0 0.5rem; font-size: 1rem; display: flex; gap: 0.5rem; align-items: center; }
+.detail-panel ul.lines { list-style: none; margin: 0 0 0.5rem; padding: 0; }
+.detail-panel ul.lines li { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.15rem 0; }
+.detail-panel ul.lines.passed { color: var(--muted); font-size: 0.9rem; }
+.detail-panel .actions { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin: 0.75rem 0 0.25rem; }
+.detail-panel .meta { margin: 0; font-size: 0.8rem; color: var(--muted); }

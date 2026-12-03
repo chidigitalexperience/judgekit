@@ -17,7 +17,7 @@ export type Suggestion = { status: 'pass' | 'concern' | 'pending'; reasons: stri
 
 export function suggest(audit: DocumentData | undefined): Record<HurdleKey, Suggestion> {
   const scan = audit?.scan;
-  const ai = audit?.ai?.status === 'passed' ? audit.ai.report : undefined;
+  const ai = audit?.ai?.report && ['passed', 'warning'].includes(audit.ai.status) ? audit.ai.report : undefined;
   const live = audit?.live?.summary;
   const out = {} as Record<HurdleKey, Suggestion>;
 
@@ -25,7 +25,7 @@ export function suggest(audit: DocumentData | undefined): Record<HurdleKey, Sugg
   const lic = scan?.checks?.licence;
   out.open_source = !lic
     ? { status: 'pending', reasons: ['Scanners have not run.'] }
-    : lic.status === 'failed'
+    : lic.status === 'failed' || lic.status === 'warning'
       ? { status: 'concern', reasons: [lic.detail] }
       : lic.manual
         ? { status: 'concern', reasons: [`${lic.detail} ${lic.manual}`] }
@@ -33,7 +33,7 @@ export function suggest(audit: DocumentData | undefined): Record<HurdleKey, Sugg
 
   // Security: scanners plus anything the AI pass flagged.
   const sec: string[] = [];
-  if (scan?.checks) for (const k of ['secrets', 'deps', 'code'] as const) if (scan.checks[k]?.status === 'failed') sec.push(scan.checks[k].detail);
+  if (scan?.checks) for (const k of ['secrets', 'deps', 'code'] as const) if (['failed', 'warning'].includes(scan.checks[k]?.status)) sec.push(scan.checks[k].detail);
   for (const w of ai?.worth_checking ?? []) if (w.kind === 'exposed_secret' || w.kind === 'security') sec.push(`AI pass: ${w.summary}`);
   for (const a of ai?.ai_components ?? []) if (a.key_location === 'client') sec.push(`AI pass: API key for ${a.service} is in client-side code.`);
   out.security = sec.length ? { status: 'concern', reasons: sec } : !scan?.checks ? { status: 'pending', reasons: ['Scanners have not run.'] } : { status: 'pass', reasons: ['No scanner or AI pass concerns.'] };

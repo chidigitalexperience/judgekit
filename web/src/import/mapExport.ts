@@ -124,14 +124,16 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function checkEntry(e: Entry): Issue[] {
   const issues: Issue[] = [];
   const fail = (field: Issue['field'], message: string) => issues.push({ field, level: 'fail', message });
+  // Over-length text is a warning, not a blocker (decided 3 Dec).
+  const warn = (field: Issue['field'], message: string) => issues.push({ field, level: 'flag', message });
   if (!e.lead_name) fail('lead_name', 'Lead contact name missing');
   if (!EMAIL_RE.test(e.lead_email)) fail('lead_email', 'Lead contact email is not a valid email');
   if (!e.app_name) fail('app_name', 'App name missing');
   if (!e.repo_url) fail('repo_url', 'Repository URL missing');
-  if (e.tagline.length > 80) fail('tagline', `Tagline is ${e.tagline.length} characters (max 80)`);
-  if (e.one_liner.length > 150) fail('one_liner', `One-line description is ${e.one_liner.length} characters (max 150)`);
+  if (e.tagline.length > 80) warn('tagline', `Tagline is ${e.tagline.length} characters (max 80)`);
+  if (e.one_liner.length > 150) warn('one_liner', `One-line description is ${e.one_liner.length} characters (max 150)`);
   const words = wordCount(e.description);
-  if (words > 500) fail('description', `Full description is ${words} words (max 500)`);
+  if (words > 500) warn('description', `Full description is ${words} words (max 500)`);
   if (!e.ip_confirmed) fail('ip_confirmed', 'Intellectual property confirmation missing');
   if (!e.dp_committed) fail('dp_committed', 'Data protection confirmation missing');
   if (!e.completed) fail('completed', 'Completion time missing or unreadable');

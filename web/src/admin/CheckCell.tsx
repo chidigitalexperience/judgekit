@@ -3,7 +3,7 @@ import { rerunChecks, type CheckName } from './callables';
 import { CHECK_URL_LABEL, ExtLink, safeHref } from './ExtLink';
 
 export type CheckState = {
-  status?: 'running' | 'passed' | 'failed' | 'errored';
+  status?: 'running' | 'passed' | 'warning' | 'failed' | 'errored';
   detail?: string;
   manual?: string;
   ranAt?: string;

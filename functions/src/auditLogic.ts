@@ -4,7 +4,7 @@
 
 export type AuditKind = 'scan' | 'live' | 'ai';
 export const AUDIT_KINDS: AuditKind[] = ['scan', 'live', 'ai'];
-export type Status = 'passed' | 'failed' | 'errored' | 'running';
+export type Status = 'passed' | 'warning' | 'failed' | 'errored' | 'running';
 
 // ---------------------------------------------------------------- licence
 
@@ -69,15 +69,19 @@ function canonical(lower: string) {
 
 export type SubCheck = { status: Exclude<Status, 'running'>; detail: string; manual?: string };
 
+/** Scanner findings never block judging (decided 3 Dec): failed becomes warning, and so does a pass that needs a look by hand. */
+const warn = (s: SubCheck): SubCheck => (s.status === 'failed' || (s.status === 'passed' && s.manual) ? { ...s, status: 'warning' } : s);
+
 /**
- * Licence hurdle: the repo must carry an OSI-approved licence that matches
- * the team's declaration. `detected` is the SPDX IDs licence detection found
+ * Licence: the repo should carry an OSI-approved licence that matches the
+ * team's declaration. Never a blocker (decided 3 Dec): teams confirmed open
+ * source on the form, so a problem is a warning and a required change if selected. `detected` is the SPDX IDs licence detection found
  * (NOASSERTION = a licence file it could not identify).
  */
 export function licenceCheck(detected: string[], declaredText: string | null | undefined): SubCheck & { detected: string[]; declared: string | null } {
   const declared = declaredToSpdx(declaredText);
   const known = detected.filter((d) => d && d !== 'NOASSERTION' && d !== 'NONE');
-  const out = (s: SubCheck) => ({ ...s, detected: known, declared });
+  const out = (s: SubCheck) => ({ ...warn(s), detected: known, declared });
   if (detected.length === 0) return out({ status: 'failed', detail: 'No licence file found in the repository.' });
   if (known.length === 0) {
     return out({ status: 'passed', detail: 'A licence file is present but was not recognised.', manual: 'Read the licence file and confirm it is OSI-approved.' });
@@ -112,23 +116,24 @@ export type ScanSummary = {
 
 export const HIGH_CVSS = 7.0;
 
-/** Each scanner's result as a sub-check; the scan job fails if any does. */
+/** Each scanner's result as a sub-check; the job takes the worst status (all scanner findings are warnings). */
 export function scanChecks(s: ScanSummary, declaredLicence: string | null | undefined) {
   const high = s.deps.filter((d) => (d.severity ?? 0) >= HIGH_CVSS);
   const codeErr = s.code.filter((c) => c.severity === 'ERROR');
   const checks = {
     secrets: s.secrets.length
-      ? { status: 'failed' as const, detail: `${s.secrets.length} possible secret${s.secrets.length === 1 ? '' : 's'} in the code.` }
+      ? { status: 'warning' as const, detail: `${s.secrets.length} possible secret${s.secrets.length === 1 ? '' : 's'} in the code.` }
       : { status: 'passed' as const, detail: 'No secrets found.' },
     deps: high.length
-      ? { status: 'failed' as const, detail: `${high.length} dependenc${high.length === 1 ? 'y' : 'ies'} with a high or critical known vulnerability (${s.deps.length} with any).` }
+      ? { status: 'warning' as const, detail: `${high.length} dependenc${high.length === 1 ? 'y' : 'ies'} with a high or critical known vulnerability (${s.deps.length} with any).` }
       : { status: 'passed' as const, detail: s.deps.length ? `${s.deps.length} with lower-severity known vulnerabilities.` : 'No known vulnerabilities in locked dependencies.' },
     code: codeErr.length
-      ? { status: 'failed' as const, detail: `${codeErr.length} high-severity code finding${codeErr.length === 1 ? '' : 's'} (${s.code.length} in all).` }
+      ? { status: 'warning' as const, detail: `${codeErr.length} high-severity code finding${codeErr.length === 1 ? '' : 's'} (${s.code.length} in all).` }
       : { status: 'passed' as const, detail: s.code.length ? `${s.code.length} lower-severity code finding${s.code.length === 1 ? '' : 's'}.` : 'No code findings.' },
     licence: licenceCheck(s.licences, declaredLicence),
   };
-  const status: Status = Object.values(checks).some((c) => c.status === 'failed') ? 'failed' : 'passed';
+  const all = Object.values(checks).map((c) => c.status);
+  const status: Status = all.includes('failed') ? 'failed' : all.includes('warning') ? 'warning' : 'passed';
   return { status, checks };
 }
 

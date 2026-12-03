@@ -3,7 +3,7 @@ import { AUDIT_JOBS, requestAudit, type AuditKind } from './callables';
 import { when } from './CheckCell';
 
 export type Job = {
-  status?: 'running' | 'passed' | 'failed' | 'errored';
+  status?: 'running' | 'passed' | 'warning' | 'failed' | 'errored';
   detail?: string;
   error?: string;
   wanted?: boolean;

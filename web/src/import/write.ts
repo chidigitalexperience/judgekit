@@ -79,7 +79,7 @@ function docFields(item: PlanItem) {
     flags: { coi: item.entry.coi_declared },
     intake: {
       form: {
-        status: fails.length ? 'failed' : 'passed',
+        status: fails.length ? 'failed' : item.issues.length ? 'warning' : 'passed',
         issues: item.issues,
         ranAt: new Date().toISOString(),
       },

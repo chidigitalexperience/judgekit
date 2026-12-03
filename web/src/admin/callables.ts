@@ -15,7 +15,7 @@ export const CHECKS: { name: CheckName; label: string }[] = [
 
 export const rerunChecks = httpsCallable<
   { ids?: string[]; checks?: CheckName[]; onlyErrored?: boolean },
-  { ran: number; passed: number; failed: number; errored: number }
+  { ran: number; passed: number; warning: number; failed: number; errored: number }
 >(functions, 'rerunChecks', { timeout: 540_000 });
 
 export type AuditKind = 'scan' | 'live' | 'ai';

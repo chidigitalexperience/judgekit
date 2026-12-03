@@ -45,6 +45,7 @@ import {
   type AiReport,
   type AuditKind,
   type JobState,
+  type SubCheck,
 } from './auditLogic.js';
 
 export const AUDIT_SECRET = defineSecret('AUDIT_SECRET');
@@ -212,8 +213,9 @@ async function result(kind: AuditKind, id: string, runId: string, body: Record<s
   } else if (kind === 'scan') {
     const summary = cleanScanSummary(body.summary);
     const { status, checks } = scanChecks(summary, sub.licence_declared);
-    const failed = Object.entries(checks).filter(([, c]) => c.status === 'failed').map(([k]) => k);
-    record = { ...record, status, summary, checks, detail: failed.length ? `Concerns: ${failed.join(', ')}.` : 'No concerns.' };
+    // Say what each problem is, not just which scanner found it.
+    const problems = (Object.values(checks) as SubCheck[]).filter((c) => c.status !== 'passed').map((c) => [c.detail, c.manual].filter(Boolean).join(' '));
+    record = { ...record, status, summary, checks, detail: problems.length ? problems.join(' ') : 'No concerns.' };
   } else if (kind === 'live') {
     const summary = cleanLiveSummary(body.summary);
     record = { ...record, summary, ...liveStatus(summary) };
@@ -229,7 +231,8 @@ async function result(kind: AuditKind, id: string, runId: string, body: Record<s
       const usage = body.usage as Record<string, unknown> | undefined;
       record = {
         ...record,
-        status: 'passed',
+        // Never a failure: anything flagged is a warning for a chair to read.
+        status: flags.worthChecking || flags.undeclaredData || flags.clientKeys || flags.injection ? 'warning' : 'passed',
         report,
         flags,
         usage: usage ? clean({ costUsd: Number(usage.costUsd) || undefined, turns: Number(usage.turns) || undefined, model: str(usage.model, 100) }) : undefined,

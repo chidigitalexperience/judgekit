@@ -172,9 +172,9 @@ describe('checkIcon', () => {
   it('fails something that is not an image', async () => {
     expect((await checkIcon(url, REPO, fake([[url, res(200, '<html>', { type: 'text/html' })]]))).detail).toMatch(/not return an image/);
   });
-  it('fails an icon outside the repo without fetching it', async () => {
+  it('warns on an icon outside the repo without fetching it', async () => {
     const f = fake([]);
-    expect((await checkIcon('https://imgur.com/x.png', REPO, f)).status).toBe('failed');
+    expect((await checkIcon('https://imgur.com/x.png', REPO, f)).status).toBe('warning');
     expect(f.calls).toEqual([]);
   });
 });
@@ -199,9 +199,9 @@ describe('checkVideo', () => {
     expect(r).toMatchObject({ status: 'passed', data: { seconds: 242 } });
     expect(r.detail).toMatch(/4:02/);
   });
-  it('fails a YouTube video over 5 minutes', async () => {
+  it('warns on a YouTube video over 5 minutes', async () => {
     const r = await checkVideo('https://youtu.be/abc', fake([[oembed, res(200, '{}')], [watch, res(200, '"lengthSeconds":"301"')]]));
-    expect(r.status).toBe('failed');
+    expect(r.status).toBe('warning');
     expect(r.detail).toMatch(/5:01, over 5:00/);
   });
   it('fails a private YouTube video', async () => {
@@ -276,5 +276,14 @@ describe('planReruns', () => {
   });
   it('re-runs every requested check otherwise', () => {
     expect(planReruns([subs[0]], ['video'], false)).toEqual([{ id: 'DX-001', check: 'video' }]);
+  });
+});
+
+describe('withWarning', () => {
+  it('turns a pass that needs a look by hand into a warning', async () => {
+    const { withWarning } = await import('./urlChecks.js');
+    expect(withWarning({ status: 'passed', detail: 'x', manual: 'check it' }).status).toBe('warning');
+    expect(withWarning({ status: 'passed', detail: 'x' }).status).toBe('passed');
+    expect(withWarning({ status: 'failed', detail: 'x', manual: 'y' }).status).toBe('failed');
   });
 });
