@@ -11,3 +11,7 @@ fixtures/
 
 # Copied from audit/schema.json at build time
 functions/schema.json
+
+# Local secrets (e.g. audit/.env for the AI pass). web/.env.development and
+# web/.env.production hold only public config and stay committed.
+.env

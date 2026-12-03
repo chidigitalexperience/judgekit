@@ -7,7 +7,7 @@
   "scripts": {
     "scan": "node scan.mjs",
     "live": "node live.mjs",
-    "ai": "node judgekit-audit.mjs"
+    "ai": "node --env-file-if-exists=.env judgekit-audit.mjs"
   },
   "engines": {
     "node": ">=22"

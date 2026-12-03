@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // judgekit-audit: the AI pass, run by a chair on their own machine.
 //
-//   JUDGEKIT_AUDIT_SECRET=… npm run audit [-- --ids DX-001,DX-004] [--all] [--model opus]
+//   npm run audit [-- --ids DX-001,DX-004] [--all] [--model opus]
 //
 // For each submission in the AI queue it downloads the pinned source archive,
 // unpacks it into a temporary folder, runs Claude Code in print mode on it
@@ -19,7 +19,9 @@
 //   - turn and budget caps; a fixed prompt and output schema
 //   - a minimal environment: the audit secret is never passed to it
 //
-// Env:   JUDGEKIT_AUDIT_SECRET   (required) shared secret for the AI queue
+// Env:   JUDGEKIT_AUDIT_SECRET   (required) shared secret for the AI queue;
+//                                 npm run audit reads it from audit/.env
+//                                 (git-ignored; copy audit/.env.example)
 //        JUDGEKIT_FUNCTIONS_URL  default https://europe-west2-judgekit.cloudfunctions.net
 // Flags: --ids A,B   only these submissions (re-runs them even if done)
 //        --all       every pinned submission, not just pending ones
@@ -145,6 +147,7 @@ async function auditOne(item) {
 }
 
 async function main() {
+  if (!process.env.JUDGEKIT_AUDIT_SECRET) throw new Error('JUDGEKIT_AUDIT_SECRET is not set. Put it in audit/.env (copy audit/.env.example).');
   API = client(process.env.JUDGEKIT_FUNCTIONS_URL || 'https://europe-west2-judgekit.cloudfunctions.net', process.env.JUDGEKIT_AUDIT_SECRET);
   const v = await run('claude', ['--version'], { timeout: 30_000 });
   if (v.code !== 0) throw new Error('Claude Code (claude) is not installed or not on PATH');

@@ -11,7 +11,7 @@
     "test:rules": "firebase emulators:exec --only firestore --project demo-judgekit \"vitest run tests\"",
     "test:snapshot-e2e": "npm --prefix functions run build && firebase emulators:exec --only functions,firestore,storage --project demo-judgekit \"node tests/e2e-snapshot.mjs\"",
     "test:intake-e2e": "npm --prefix functions run build && firebase emulators:exec --only auth,functions,firestore,storage --project demo-judgekit \"node tests/e2e-intake.mjs\"",
-    "audit": "node audit/judgekit-audit.mjs",
+    "audit": "node --env-file-if-exists=audit/.env audit/judgekit-audit.mjs",
     "test:audit-e2e": "npm --prefix functions run build && firebase emulators:exec --only auth,functions,firestore,storage --project demo-judgekit \"node tests/e2e-audit.mjs\""
   },
   "devDependencies": {
