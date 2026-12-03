@@ -137,7 +137,7 @@ export function checkEntry(e: Entry): Issue[] {
   if (!e.ip_confirmed) fail('ip_confirmed', 'Intellectual property confirmation missing');
   if (!e.dp_committed) fail('dp_committed', 'Data protection confirmation missing');
   if (!e.completed) fail('completed', 'Completion time missing or unreadable');
-  else if (Date.parse(e.completed) > DEADLINE_UTC) fail('completed', `Completed after the deadline (${e.completed})`);
+  else if (Date.parse(e.completed) > DEADLINE_UTC) fail('completed', `Completed after the deadline: ${e.completed.replace("T", " ").slice(0, 16)} UTC`);
   if (e.coi_declared) issues.push({ field: 'coi_declared', level: 'flag', message: 'Team declared a CHI 2027 role' });
   return issues;
 }

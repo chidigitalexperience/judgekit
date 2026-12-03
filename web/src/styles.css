@@ -118,3 +118,11 @@ table.checklist tr.row-warning td { background: #fffaf0; }
 details.history { margin-top: 2rem; }
 details.history > summary { cursor: pointer; font-size: 1.2rem; font-weight: 700; color: var(--navy); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Import preview */
+.nowrap { white-space: nowrap; }
+.import-preview ul.lines { list-style: none; margin: 0; padding: 0; }
+.import-preview ul.lines li { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.15rem 0; }
+.import-preview label.choice { display: inline-flex; gap: 0.4rem; align-items: baseline; }
+.import-preview .actions { margin: 1rem 0; }
+.import-preview details.history > ul.lines { margin-top: 1rem; }
