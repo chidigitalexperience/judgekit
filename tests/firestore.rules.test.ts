@@ -6,7 +6,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 
 let env: RulesTestEnvironment;
 
@@ -33,6 +33,9 @@ beforeEach(async () => {
     await setDoc(doc(db, 'packs/DX-001'), { app_name: 'Alpha App' });
     await setDoc(doc(db, 'audits/DX-001'), { scan: { status: 'passed' } });
     await setDoc(doc(db, 'audits/DX-001/runs/scan-r1'), { kind: 'scan', status: 'passed' });
+    await setDoc(doc(db, 'tasks/t1'), { submissionId: 'DX-001', judgeId: 'judge-1', state: 'open', tokenHash: 'h' });
+    await setDoc(doc(db, 'taskLinks/t1'), { url: 'https://judge.example/t/x' });
+    await setDoc(doc(db, 'judges/judge-1'), { name: 'Ada', email: 'ada@example.org' });
   });
 });
 
@@ -43,6 +46,9 @@ describe('signed out', () => {
     await assertFails(getDoc(doc(db, 'submissions/DX-001')));
     await assertFails(getDoc(doc(db, 'packs/DX-001')));
     await assertFails(getDoc(doc(db, 'audits/DX-001')));
+    await assertFails(getDoc(doc(db, 'judges/judge-1')));
+    await assertFails(getDoc(doc(db, 'taskLinks/t1')));
+    await assertFails(getDoc(doc(db, 'config/judging')));
   });
 });
 
@@ -85,9 +91,19 @@ describe('chair on the allowed list', () => {
     await assertFails(setDoc(doc(db, 'audits/DX-001/runs/x'), { kind: 'scan' }));
   });
 
+  it('manages judges and judging settings; reads tasks and links but never writes them', async () => {
+    const db = env.authenticatedContext('chair', chair).firestore();
+    await assertSucceeds(setDoc(doc(db, 'judges/judge-2'), { name: 'Grace', email: 'grace@example.org' }));
+    await assertSucceeds(setDoc(doc(db, 'config/judging'), { deadline: '15 January 2027' }));
+    await assertSucceeds(getDoc(doc(db, 'tasks/t1')));
+    await assertSucceeds(getDoc(doc(db, 'taskLinks/t1')));
+    await assertFails(setDoc(doc(db, 'tasks/t2'), { judgeId: 'judge-1' }));
+    await assertFails(setDoc(doc(db, 'taskLinks/t1'), { url: 'x' }));
+  });
+
   it('cannot yet touch collections from later milestones', async () => {
     const db = env.authenticatedContext('chair', chair).firestore();
-    await assertFails(setDoc(doc(db, 'tasks/t1'), { judgeId: 'j1' }));
+    await assertFails(setDoc(doc(db, 'reviews/t1'), { judgeId: 'j1' }));
   });
 });
 
@@ -120,5 +136,77 @@ describe('not a chair', () => {
     await assertFails(getDoc(doc(db, 'config/admins')));
     await assertFails(getDoc(doc(db, 'packs/DX-001')));
     await assertFails(getDoc(doc(db, 'audits/DX-001')));
+    await assertFails(getDoc(doc(db, 'judges/judge-1')));
+    await assertFails(getDoc(doc(db, 'taskLinks/t1')));
+    await assertFails(getDoc(doc(db, 'config/judging')));
+  });
+});
+
+describe('judges (custom token from a task link)', () => {
+  const judge = (id: string) =>
+    env.authenticatedContext(id, { judgeId: id, firebase: { sign_in_provider: 'custom' } }).firestore();
+  const draft = { taskId: 't1', judgeId: 'judge-1', submissionId: 'DX-001', status: 'draft', scores: {} };
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'packs/DX-001'), { app_name: 'Alpha App', allowedJudges: ['judge-1'] });
+      await setDoc(doc(db, 'packs/DX-002'), { app_name: 'Beta App', allowedJudges: ['judge-2'] });
+      await setDoc(doc(db, 'tasks/t2'), { submissionId: 'DX-002', judgeId: 'judge-2', state: 'open', tokenHash: 'h2' });
+      await setDoc(doc(db, 'tasks/t3'), { submissionId: 'DX-002', judgeId: 'judge-1', state: 'submitted' });
+      await setDoc(doc(db, 'reviews/t1'), draft);
+      await setDoc(doc(db, 'reviews/t2'), { ...draft, taskId: 't2', judgeId: 'judge-2', submissionId: 'DX-002' });
+      await setDoc(doc(db, 'reviews/t3'), { ...draft, taskId: 't3', submissionId: 'DX-002', status: 'submitted' });
+      await setDoc(doc(db, 'reviewTotals/t1'), { weightedTotal: 80 });
+    });
+  });
+
+  it('reads only their own tasks and reviews, and packs they are allowed', async () => {
+    const db = judge('judge-1');
+    await assertSucceeds(getDoc(doc(db, 'tasks/t1')));
+    await assertSucceeds(getDoc(doc(db, 'reviews/t1')));
+    await assertSucceeds(getDoc(doc(db, 'packs/DX-001')));
+    await assertFails(getDoc(doc(db, 'tasks/t2')));
+    await assertFails(getDoc(doc(db, 'reviews/t2')));
+    await assertFails(getDoc(doc(db, 'packs/DX-002')));
+    await assertFails(getDoc(doc(db, 'reviewTotals/t1')));
+    await assertFails(getDoc(doc(db, 'judges/judge-1')));
+  });
+
+  it('edits their own draft with whole scores 1-5', async () => {
+    const db = judge('judge-1');
+    await assertSucceeds(updateDoc(doc(db, 'reviews/t1'), { scores: { ux: 4, tech: null }, toTeam: 'Nice', recommendation: 'accept' }));
+    await assertFails(updateDoc(doc(db, 'reviews/t1'), { scores: { ux: 6 } }));
+    await assertFails(updateDoc(doc(db, 'reviews/t1'), { scores: { ux: 0 } }));
+    await assertFails(updateDoc(doc(db, 'reviews/t1'), { scores: { ux: 3.5 } }));
+    await assertFails(updateDoc(doc(db, 'reviews/t1'), { scores: { weight: 3 } }));
+    await assertFails(updateDoc(doc(db, 'reviews/t1'), { toTeam: 'x'.repeat(20001) }));
+  });
+
+  it('cannot submit, re-own, create or delete a review', async () => {
+    const db = judge('judge-1');
+    await assertFails(updateDoc(doc(db, 'reviews/t1'), { status: 'submitted' }));
+    await assertFails(updateDoc(doc(db, 'reviews/t1'), { judgeId: 'judge-2' }));
+    await assertFails(setDoc(doc(db, 'reviews/t9'), { ...draft, taskId: 't9' }));
+    await assertFails(deleteDoc(doc(db, 'reviews/t1')));
+  });
+
+  it("cannot edit another judge's draft or a submitted review", async () => {
+    const db = judge('judge-1');
+    await assertFails(updateDoc(doc(db, 'reviews/t2'), { toTeam: 'x' }));
+    await assertFails(updateDoc(doc(db, 'reviews/t3'), { toTeam: 'changed' }));
+  });
+
+  it('cannot edit a draft once the task is no longer open', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await updateDoc(doc(ctx.firestore(), 'tasks/t1'), { state: 'cancelled' });
+    });
+    await assertFails(updateDoc(doc(judge('judge-1'), 'reviews/t1'), { toTeam: 'late' }));
+  });
+
+  it('cannot write tasks or packs', async () => {
+    const db = judge('judge-1');
+    await assertFails(updateDoc(doc(db, 'tasks/t1'), { state: 'submitted' }));
+    await assertFails(updateDoc(doc(db, 'packs/DX-002'), { allowedJudges: ['judge-1'] }));
   });
 });

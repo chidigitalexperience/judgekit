@@ -28,3 +28,18 @@ export const SCAN_WORKFLOW_URL = 'https://github.com/chidigitalexperience/judgek
 
 export const requestAudit = httpsCallable<{ ids?: string[]; kinds?: AuditKind[]; onlyErrored?: boolean }, { queued: number }>(functions, 'requestAudit');
 export const auditArtifact = httpsCallable<{ path: string }, { contentType: string; base64: string }>(functions, 'auditArtifact');
+
+export type Pair = { submissionId: string; judgeId: string };
+export type PlanResult = {
+  proposals: (Pair & { pinned?: boolean; warnings?: string[] })[];
+  unfilled: { submissionId: string; missing: number; why: string }[];
+  pinErrors: (Pair & { why: string })[];
+  noMix: string[];
+  load: Record<string, number>;
+  eligible: number;
+  ineligible: number;
+};
+export const planAssignment = httpsCallable<{ pins?: Pair[]; blocks?: Pair[] }, PlanResult>(functions, 'planAssignment');
+export const confirmAssignment = httpsCallable<{ pairs: Pair[]; pinned?: Pair[] }, { created: number; refused: (Pair & { why: string })[] }>(functions, 'confirmAssignment');
+export const cancelTask = httpsCallable<{ taskId: string; note?: string }, { ok: boolean }>(functions, 'cancelTask');
+export const reopenReview = httpsCallable<{ taskId: string; note?: string }, { ok: boolean }>(functions, 'reopenReview');

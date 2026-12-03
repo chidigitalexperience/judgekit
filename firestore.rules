@@ -4,6 +4,14 @@ service cloud.firestore {
 
     // Chairs: Google sign-in, verified email on the allowed list in
     // config/admins { emails: [...] } (lower-case), editable only in the console.
+    // Judges: custom token from their task link, carrying only a judgeId.
+    function judgeId() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'custom'
+        && request.auth.token.judgeId is string
+        ? request.auth.token.judgeId : null;
+    }
+
     function isAdmin() {
       return request.auth != null
         && request.auth.token.firebase.sign_in_provider == 'google.com'
@@ -30,10 +38,11 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // Judge-facing copy of each submission, written only by functions.
-    // Judge read access (allowedJudges) arrives with milestone 5.
+    // Judge-facing copy of each submission, written only by functions. A
+    // judge is added to allowedJudges only after answering "no conflict".
     match /packs/{id} {
-      allow read: if isAdmin();
+      allow read: if isAdmin()
+        || (judgeId() != null && judgeId() in resource.data.get('allowedJudges', []));
       allow write: if false;
     }
 
@@ -47,7 +56,66 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Everything else (judges, tasks, reviews) is denied until
+    // Judging settings (site URL, deadline, guide link) for email drafts.
+    match /config/judging {
+      allow read, write: if isAdmin();
+    }
+
+    // Judge roster: chairs only. Judges never read it (milestone 5 adds
+    // judge access to their own tasks and reviews, not to this).
+    match /judges/{judgeId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Tasks are created and changed only by functions (assignment, task page).
+    // A judge reads their own.
+    match /tasks/{taskId} {
+      allow read: if isAdmin() || (judgeId() != null && resource.data.judgeId == judgeId());
+      allow write: if false;
+    }
+    // The link for each task, kept for chairs to copy again (decided 3 Dec).
+    match /taskLinks/{taskId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Reviews: created as a draft by startTask, submitted by submitReview.
+    // A judge edits only their own draft while the task is open; scores are
+    // whole numbers 1-5; status stays draft (submitting is a function).
+    match /reviews/{taskId} {
+      allow read: if isAdmin() || (judgeId() != null && resource.data.judgeId == judgeId());
+      allow update: if judgeId() != null
+        && resource.data.judgeId == judgeId()
+        && resource.data.status == 'draft'
+        && request.resource.data.status == 'draft'
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['scores', 'recommendation', 'privacy', 'toTeam', 'toChairs', 'awards', 'concern', 'updatedAt'])
+        && validScores(request.resource.data.scores)
+        && (!('toTeam' in request.resource.data) || (request.resource.data.toTeam is string && request.resource.data.toTeam.size() <= 20000))
+        && (!('toChairs' in request.resource.data) || (request.resource.data.toChairs is string && request.resource.data.toChairs.size() <= 20000))
+        && get(/databases/$(database)/documents/tasks/$(taskId)).data.state == 'open';
+      allow create, delete: if false;
+    }
+    function validScores(s) {
+      return s is map
+        && s.keys().hasOnly(['ux', 'novelty', 'access', 'relevance', 'tech'])
+        && (!('ux' in s) || okScore(s.ux))
+        && (!('novelty' in s) || okScore(s.novelty))
+        && (!('access' in s) || okScore(s.access))
+        && (!('relevance' in s) || okScore(s.relevance))
+        && (!('tech' in s) || okScore(s.tech));
+    }
+    function okScore(v) {
+      return v == null || (v is int && v >= 1 && v <= 5);
+    }
+
+    // Weighted totals: chairs only, never judges.
+    match /reviewTotals/{taskId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Everything else is denied until
     // its milestone adds a rule.
     match /{document=**} {
       allow read, write: if false;

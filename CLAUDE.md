@@ -10,6 +10,10 @@ The build brief lives in the sibling folder `../judgekit-brief` (spec, rubric, d
 
 - **UI controls library for admin pages (agreed 2 Dec, not yet chosen).** Add one when admin needs outgrow plain elements: sortable/filterable tables (hurdle review, tracking, scores), dialogs (assignment dry run, reassignment), copy-to-clipboard drafts. Admin routes only: it must stay in the lazy-loaded admin chunk and never reach `/t/*`, which stays plain React + `styles.css` (China access, small bundle, design reference controls).
 
+- **Judge page Firebase app** (`web/src/judge/firebase.ts`) is separate from the admin one, with in-memory auth: a chair opening a task link stays signed in to /admin, and no judge session is kept in the browser.
+
+- **Team-typed URLs** (app, video, icon, repo) are only ever linked through `ExtLink` / `safeHref` (http/https only). This applies to the judge page too.
+
 ## Commands
 
 - `npm test`: snapshot and audit runner unit tests
@@ -18,6 +22,8 @@ The build brief lives in the sibling folder `../judgekit-brief` (spec, rubric, d
 - `npm run test:intake-e2e`: intake checks, packs and re-runs against the emulators (local stand-in sites; `functions/.env.local` is emulator-only)
 - `npm run test:audit-e2e`: scanners, live-app check and AI pass (stand-in `claude`) against the emulators. Needs Docker with the licensee image built (`docker build -t judgekit-licensee:10.1.0 -f audit/docker/licensee.Dockerfile audit/docker`), or `SCAN_DOCKER=false` with the scanners on PATH; and `cd audit && npx playwright install chromium`
 - `npm run audit`: the AI pass, run by a chair. Secret in `audit/.env` (git-ignored; copy `audit/.env.example`). Never add `--allowedTools` to its Claude call: pre-allowing Read lets it read anywhere on the machine; with none pre-allowed, dontAsk confines reads to the repo and inputs folders
-- `cd functions && npm test`: intake and audit logic unit tests
-- `cd web && npm test`: import logic tests
+- `npm run test:assign-e2e`: dry run, confirm (tasks + links), stale-pair re-check and cancel against the emulators
+- `npm run test:judge-e2e`: judge flow against the emulators: openTask (only lastOpenedAt changes), custom-token sign-in, start, autosave under the rules, submit (total hidden from the judge), chair reopen, return, closed judging
+- `cd functions && npm test`: intake, audit and assignment logic unit tests
+- `cd web && npm test`: import, hurdle, roster, email and score logic tests
 - `cd web && npm run dev`: admin app against the emulators (`.env.development`)

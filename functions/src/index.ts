@@ -6,3 +6,6 @@ initializeApp();
 export { snapshotList, ingestSnapshot } from './snapshot.js';
 export { onSubmissionWritten, rerunChecks } from './intake.js';
 export { auditQueue, auditArchive, ingestAudit, requestAudit, auditArtifact } from './audit.js';
+export { planAssignment, confirmAssignment, cancelTask } from './assignment.js';
+export { openTask, startTask, returnTask, submitReview } from './judge.js';
+export { reopenReview } from './reviewsAdmin.js';

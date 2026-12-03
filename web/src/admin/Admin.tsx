@@ -6,6 +6,11 @@ import { auth, db } from '../firebase';
 import ImportPage from './ImportPage';
 import SubmissionDetail from './SubmissionDetail';
 import SubmissionsPage from './SubmissionsPage';
+import HurdlesPage from './HurdlesPage';
+import JudgesPage from './JudgesPage';
+import AssignPage from './AssignPage';
+import TrackingPage from './TrackingPage';
+import ScoresPage from './ScoresPage';
 
 type Gate = { state: 'loading' } | { state: 'signedOut' } | { state: 'denied'; email: string } | { state: 'ok'; user: User } | { state: 'error'; message: string };
 
@@ -70,6 +75,11 @@ export default function Admin() {
         <nav>
           <NavLink to="/admin/submissions">Submissions</NavLink>
           <NavLink to="/admin/import">Import</NavLink>
+          <NavLink to="/admin/hurdles">Hurdles</NavLink>
+          <NavLink to="/admin/judges">Judges</NavLink>
+          <NavLink to="/admin/assign">Assign</NavLink>
+          <NavLink to="/admin/tracking">Tracking</NavLink>
+          <NavLink to="/admin/scores">Scores</NavLink>
         </nav>
         <span className="who">
           {gate.user.email} <button onClick={() => signOut(auth)}>Sign out</button>
@@ -80,6 +90,11 @@ export default function Admin() {
           <Route path="submissions" element={<SubmissionsPage />} />
           <Route path="submissions/:id" element={<SubmissionDetail />} />
           <Route path="import" element={<ImportPage />} />
+          <Route path="hurdles" element={<HurdlesPage />} />
+          <Route path="judges" element={<JudgesPage />} />
+          <Route path="assign" element={<AssignPage />} />
+          <Route path="tracking" element={<TrackingPage />} />
+          <Route path="scores" element={<ScoresPage />} />
           <Route path="*" element={<Navigate to="submissions" replace />} />
         </Routes>
       </main>

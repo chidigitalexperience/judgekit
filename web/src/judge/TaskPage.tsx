@@ -1,9 +1,698 @@
-// Placeholder until milestone 5. Opening a task link must change nothing.
+// Judge task page (/t/<token>), after design/judge-task-page.dc.html.
+// Opening the link changes nothing except lastOpenedAt; every state change
+// is a click. Only Auth and Firestore are loaded; judge functions are reached
+// on this domain at /api/* (Hosting rewrites).
+
+import { useEffect, useRef, useState } from 'react';
+import { signInWithCustomToken } from 'firebase/auth';
+import { doc, onSnapshot, serverTimestamp, updateDoc, type DocumentData } from 'firebase/firestore';
+import { useParams } from 'react-router';
+import { auth, db } from './firebase';
+import { ExtLink, safeHref } from '../admin/ExtLink';
+import { AWARDS, CONFLICT_LIST, CRITERIA, INTRO, PRIVACY, RECOMMENDATIONS } from './rubric';
+import './judge.css';
+
+type OtherTask = { taskId: string; submissionId: string; appName: string; state: string; started: boolean; url: string | null };
+type Opened = {
+  taskId: string;
+  state: 'open' | 'submitted';
+  started: boolean;
+  judgeName: string;
+  deadline: string;
+  guideUrl: string;
+  contact: string;
+  gate: { submissionId: string; appName: string; members: { name: string; affiliation: string | null }[]; country: string };
+  tasks: OtherTask[];
+};
+type Mode = 'loading' | 'error' | 'gate' | 'conflict' | 'returned' | 'review' | 'submitted';
+
+async function api<T>(name: string, data: unknown): Promise<T> {
+  // openTask is the sign-in itself: it never sends a token.
+  const idToken = name === 'openTask' ? undefined : await auth.currentUser?.getIdToken();
+  const r = await fetch(`/api/${name}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(idToken ? { authorization: `Bearer ${idToken}` } : {}) },
+    body: JSON.stringify({ data }),
+  });
+  const body = await r.json().catch(() => ({}));
+  if (body.error) throw new Error(body.error.message || 'Something went wrong.');
+  if (!r.ok) throw new Error('The server could not be reached. Check your connection (a VPN may help in mainland China).');
+  return body.result as T;
+}
+
+const initials = (s: string) =>
+  s
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('') || '?';
+
 export default function TaskPage() {
+  const { token = '' } = useParams();
+  const [mode, setMode] = useState<Mode>('loading');
+  const [prev, setPrev] = useState<Mode>('gate');
+  const [error, setError] = useState('');
+  const [t, setT] = useState<Opened | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const r = await api<Opened & { customToken: string }>('openTask', { token });
+        await signInWithCustomToken(auth, r.customToken);
+        if (!live) return;
+        setT(r);
+        setMode(r.state === 'submitted' ? 'submitted' : r.started ? 'review' : 'gate');
+      } catch (err) {
+        if (!live) return;
+        setError((err as Error).message);
+        setMode('error');
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [token]);
+
+  if (mode === 'loading') return <Shell><p className="jk-center">Opening your task…</p></Shell>;
+  if (mode === 'error' || !t)
+    return (
+      <Shell>
+        <main className="jk-narrow">
+          <section className="jk-card">
+            <h1>This link could not be opened</h1>
+            <p>{error}</p>
+          </section>
+        </main>
+      </Shell>
+    );
+
+  const index = t.tasks.findIndex((x) => x.taskId === t.taskId);
+  const openConflict = () => {
+    setPrev(mode);
+    setMode('conflict');
+  };
+
   return (
-    <main className="page">
-      <h1>CHI Digital Experience Judging</h1>
-      <p>Judging links are not active yet. You will receive yours by email from the chairs.</p>
+    <Shell judge={t.judgeName} guideUrl={t.guideUrl} taskCount={t.tasks.length}>
+      <TaskBar index={index} count={t.tasks.length} deadline={t.deadline} canReport={mode === 'review'} onReport={openConflict} />
+      {mode === 'gate' && <Gate t={t} onStart={async () => { await api('startTask', { taskId: t.taskId }); setMode('review'); }} onConflict={openConflict} />}
+      {mode === 'conflict' && (
+        <Conflict
+          appName={t.gate.appName}
+          onCancel={() => setMode(prev)}
+          onConfirm={async (note) => {
+            await api('returnTask', { taskId: t.taskId, note });
+            setMode('returned');
+          }}
+        />
+      )}
+      {mode === 'returned' && (
+        <main className="jk-narrow">
+          <section className="jk-card" role="status">
+            <h1>Task sent back</h1>
+            <p>Thank you. The chairs will reassign {t.gate.appName}, and you will not see it again.</p>
+            <NextTask tasks={t.tasks} current={t.taskId} />
+          </section>
+        </main>
+      )}
+      {(mode === 'review' || mode === 'submitted') && (
+        <main className="jk-main">
+          <Pack submissionId={t.gate.submissionId} />
+          <aside aria-labelledby="review-title" className="jk-aside">
+            {mode === 'review' ? <ReviewForm taskId={t.taskId} guideUrl={t.guideUrl} onSubmitted={() => setMode('submitted')} /> : (
+              <div className="jk-card" role="status">
+                <h2 id="review-title">Review submitted</h2>
+                <p>Thank you. Your review is saved and read-only. Contact the chairs if you need to change it.</p>
+                <NextTask tasks={t.tasks} current={t.taskId} />
+              </div>
+            )}
+            <Tasks tasks={t.tasks} current={t.taskId} contact={t.contact} />
+          </aside>
+        </main>
+      )}
+    </Shell>
+  );
+}
+
+function Shell({ children, judge, guideUrl, taskCount }: { children: React.ReactNode; judge?: string; guideUrl?: string; taskCount?: number }) {
+  return (
+    <div className="jk">
+      <header className="jk-header">
+        <div className="jk-wrap jk-header-in">
+          <div className="jk-brand">
+            <span className="jk-kicker">CHI 2027 · Digital Experience Competition</span>
+            <span className="jk-title">Judging</span>
+          </div>
+          {judge !== undefined && (
+            <nav aria-label="Your tasks" className="jk-nav">
+              <span className="jk-strong">{judge}</span>
+              {safeHref(guideUrl) && <ExtLink href={guideUrl}>Judging guide</ExtLink>}
+              {taskCount ? <a href="#tasks">Your tasks ({taskCount})</a> : null}
+            </nav>
+          )}
+        </div>
+      </header>
+      {children}
+    </div>
+  );
+}
+
+const SaveContext = { set: (_: string) => {} };
+
+function TaskBar({ index, count, deadline, canReport, onReport }: { index: number; count: number; deadline: string; canReport: boolean; onReport: () => void }) {
+  const [label, setLabel] = useState('Draft saves automatically');
+  SaveContext.set = setLabel;
+  return (
+    <div className="jk-taskbar">
+      <div className="jk-wrap jk-taskbar-in">
+        {count > 0 && <span className="jk-strong">Task {index + 1} of {count}</span>}
+        <span>Reviews due {deadline}</span>
+        {canReport && (
+          <button type="button" className="jk-linkbtn jk-danger" onClick={onReport}>
+            Report a conflict
+          </button>
+        )}
+        {canReport && <span className="jk-pill" aria-live="polite">{label}</span>}
+      </div>
+    </div>
+  );
+}
+
+function Gate({ t, onStart, onConflict }: { t: Opened; onStart: () => Promise<void>; onConflict: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  return (
+    <main className="jk-narrow">
+      <section aria-labelledby="gate-title" className="jk-card jk-stack">
+        <span className="jk-eyebrow">Before you start</span>
+        <h1 id="gate-title">Do you have a conflict of interest with this team?</h1>
+        <div className="jk-entry">
+          <div aria-hidden="true" className="jk-icon">{initials(t.gate.appName)}</div>
+          <div className="jk-entry-text">
+            <span className="jk-strong">{t.gate.appName}</span>
+            {t.gate.members.map((m, i) => (
+              <span key={i}>
+                {m.name}
+                {m.affiliation ? ` — ${m.affiliation}` : ''}
+              </span>
+            ))}
+            {t.gate.country && <span className="jk-muted">Based in {t.gate.country}</span>}
+          </div>
+        </div>
+        <div>
+          <p>You have a conflict if anyone on the team is:</p>
+          <ul>
+            {CONFLICT_LIST.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        </div>
+        <div className="jk-actions">
+          <button
+            type="button"
+            className="jk-btn jk-primary"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await onStart();
+              } catch (e) {
+                setErr((e as Error).message);
+                setBusy(false);
+              }
+            }}
+          >
+            No conflict, start reviewing
+          </button>
+          <button type="button" className="jk-btn jk-danger-btn" onClick={onConflict} disabled={busy}>
+            I have a conflict
+          </button>
+        </div>
+        {err && <p className="jk-error" role="alert">{err}</p>}
+        <p className="jk-muted">If you realise later that you have a conflict, use “Report a conflict” at the top of the review.</p>
+      </section>
     </main>
   );
+}
+
+function Conflict({ appName, onCancel, onConfirm }: { appName: string; onCancel: () => void; onConfirm: (note: string) => Promise<void> }) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  return (
+    <main className="jk-narrow">
+      <section role="dialog" aria-labelledby="conflict-title" className="jk-card jk-stack jk-card-danger">
+        <h1 id="conflict-title">Send this task back?</h1>
+        <p>The chairs will reassign {appName} to another judge, and you will not be able to open this task again. If you have started a draft, it will be discarded. No explanation is needed.</p>
+        <div className="jk-field">
+          <label htmlFor="conflict-note">Note for the chairs (optional)</label>
+          <textarea id="conflict-note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
+        </div>
+        <div className="jk-actions">
+          <button
+            type="button"
+            className="jk-btn jk-danger-fill"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await onConfirm(note);
+              } catch (e) {
+                setErr((e as Error).message);
+                setBusy(false);
+              }
+            }}
+          >
+            Send back to the chairs
+          </button>
+          <button type="button" className="jk-btn" onClick={onCancel} disabled={busy}>
+            Cancel
+          </button>
+        </div>
+        {err && <p className="jk-error" role="alert">{err}</p>}
+      </section>
+    </main>
+  );
+}
+
+const KEPT: Record<string, string> = { device: 'This device', team_server: "The team's server", third_party: 'A third-party service', unclear: 'Not clear from the code' };
+const DECLARED: Record<string, string> = { yes: 'Yes', no: 'Not declared', unclear: 'Unclear' };
+
+function videoNote(url: unknown): string {
+  const h = (() => {
+    try {
+      return new URL(String(url)).hostname;
+    } catch {
+      return '';
+    }
+  })();
+  if (/youtu\.?be/.test(h)) return 'Video hosted on YouTube, up to 5 minutes. In mainland China this link may need a VPN.';
+  if (/drive\.google|docs\.google/.test(h)) return 'Video hosted on Google Drive, up to 5 minutes. In mainland China this link may need a VPN.';
+  return 'Walkthrough video, up to 5 minutes.';
+}
+
+function Pack({ submissionId }: { submissionId: string }) {
+  const [p, setP] = useState<DocumentData | null | undefined>(undefined);
+  useEffect(() => onSnapshot(doc(db, 'packs', submissionId), (d) => setP(d.exists() ? d.data() : null), () => setP(null)), [submissionId]);
+  if (p === undefined) return <section className="jk-pack">Loading the entry…</section>;
+  if (p === null) return <section className="jk-pack">The entry could not be loaded. Reload the page, or contact the chairs.</section>;
+  const a = p.audit;
+  const worth: { summary: string; kind: string; url: string | null; file: string; line: number | null }[] = a?.worth_checking ?? [];
+  const dataWorth = worth.filter((w) => w.kind === 'declaration_mismatch');
+  const codeWorth = worth.filter((w) => w.kind !== 'declaration_mismatch');
+  const audience = String(p.audience ?? '')
+    .split(/;|\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return (
+    <section aria-labelledby="pack-title" className="jk-pack">
+      <div className="jk-card">
+        <div className="jk-entry">
+          <div aria-hidden="true" className="jk-icon jk-icon-lg">{initials(p.app_name ?? '')}</div>
+          <div className="jk-entry-text">
+            <span className="jk-muted">{submissionId}</span>
+            <h1 id="pack-title">{p.app_name}</h1>
+            {p.tagline && <p className="jk-tagline">{p.tagline}</p>}
+          </div>
+        </div>
+        {p.one_liner && <p>{p.one_liner}</p>}
+        <div className="jk-actions">
+          {safeHref(p.app_url) && (
+            <ExtLink href={p.app_url} className="jk-btn jk-primary">
+              Open the live app ↗
+            </ExtLink>
+          )}
+          {safeHref(p.video_url) && (
+            <ExtLink href={p.video_url} className="jk-btn">
+              Watch walkthrough video ▶
+            </ExtLink>
+          )}
+        </div>
+        {safeHref(p.video_url) && <p className="jk-muted">{videoNote(p.video_url)}</p>}
+      </div>
+
+      <div className="jk-card">
+        <div className="jk-sechead">
+          <h2>How the app works</h2>
+          <span className="jk-muted">Automated summary of the code at the deadline</span>
+        </div>
+        {a ? (
+          <>
+            <p>{a.how_it_works}</p>
+            <div className="jk-chips">
+              {(a.stack ?? []).map((s: string) => (
+                <span key={s} className="jk-chip">
+                  {s}
+                </span>
+              ))}
+            </div>
+            {codeWorth.length ? (
+              <div className="jk-callout jk-warn">
+                <strong>Worth checking in the code:</strong>
+                <ul>
+                  {codeWorth.map((w, i) => (
+                    <li key={i}>
+                      {w.summary}{' '}
+                      {safeHref(w.url) && (
+                        <ExtLink href={w.url}>
+                          {w.file}
+                          {w.line ? `:${w.line}` : ''}
+                        </ExtLink>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <div className="jk-callout jk-ok">
+                <p>
+                  <strong>Worth checking in the code:</strong> nothing flagged. You do not need to look at the code for this submission.
+                </p>
+              </div>
+            )}
+          </>
+        ) : (
+          <p className="jk-muted">The automated summary is not available for this entry.</p>
+        )}
+      </div>
+
+      <div className="jk-card">
+        <h2>From the team</h2>
+        {audience.length > 0 && (
+          <>
+            <h3>Who it is for</h3>
+            <div className="jk-chips">
+              {audience.map((s) => (
+                <span key={s} className="jk-chip">
+                  {s}
+                </span>
+              ))}
+            </div>
+          </>
+        )}
+        {p.description && (
+          <>
+            <h3>Full description</h3>
+            <p className="jk-pre">{p.description}</p>
+          </>
+        )}
+        <div className="jk-grid2">
+          <div>
+            <h3>AI components</h3>
+            <p className="jk-pre">{p.ai_components || '—'}</p>
+          </div>
+          <div>
+            <h3>Accessibility features</h3>
+            <p className="jk-pre">{p.accessibility || '—'}</p>
+          </div>
+          <div>
+            <h3>Team</h3>
+            <p>
+              {(p.members ?? []).map((m: { name: string; affiliation: string | null }) => `${m.name}${m.affiliation ? ` — ${m.affiliation}` : ''}`).join('; ')}
+              {p.country ? `, ${p.country}` : ''}
+            </p>
+          </div>
+        </div>
+        {p.notes && (
+          <>
+            <h3>Anything else the judges should know</h3>
+            <p className="jk-pre">{p.notes}</p>
+          </>
+        )}
+      </div>
+
+      <div className="jk-card" aria-labelledby="data-title">
+        <div className="jk-sechead">
+          <h2 id="data-title">Personal data: what it stores and shares</h2>
+          <span className="jk-muted">Team's declaration compared with the automated audit</span>
+        </div>
+        <div className="jk-quote">
+          <span className="jk-eyebrow">The team says</span>
+          <p className="jk-pre">{p.personal_data || '—'}</p>
+        </div>
+        {a?.personal_data?.length ? (
+          <div className="jk-tablewrap">
+            <table>
+              <caption>What the audit found in the code</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Data</th>
+                  <th scope="col">Where it is kept</th>
+                  <th scope="col">Sent to or shared with</th>
+                  <th scope="col">Declared?</th>
+                </tr>
+              </thead>
+              <tbody>
+                {a.personal_data.map((r: { data: string; kept_where: string; kept_detail?: string | null; sent_to: string[]; declared: string }, i: number) => (
+                  <tr key={i}>
+                    <td>{r.data}</td>
+                    <td>
+                      {KEPT[r.kept_where] ?? r.kept_where}
+                      {r.kept_detail ? ` (${r.kept_detail})` : ''}
+                    </td>
+                    <td>{r.sent_to.length ? r.sent_to.join(', ') : 'Not sent'}</td>
+                    <td>{DECLARED[r.declared] ?? r.declared}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="jk-muted">{a ? 'The audit found no personal data in the code.' : 'The audit has not run for this entry.'}</p>
+        )}
+        {p.live && (
+          <p>
+            <strong>Requests to other sites</strong> while the audit used the live app: {p.live.thirdParty?.length ? p.live.thirdParty.join(', ') : 'none recorded'}.
+            {p.live.trackers?.length ? ` Analytics or tracking: ${p.live.trackers.join(', ')}.` : ''}
+          </p>
+        )}
+        {dataWorth.map((w, i) => (
+          <div key={i} className="jk-callout jk-warn">
+            <p>
+              <strong>Worth checking:</strong> {w.summary} Note what you find in the personal data check. A mismatch at this stage is usually fixable.
+            </p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+type Draft = {
+  scores: Record<string, number | null>;
+  recommendation: string | null;
+  privacy: { match: string | null; clear: string | null; fixable: string | null; notes: string };
+  toTeam: string;
+  toChairs: string;
+  awards: string[];
+  concern: { has: boolean; details: string };
+};
+const EMPTY: Draft = { scores: {}, recommendation: null, privacy: { match: null, clear: null, fixable: null, notes: '' }, toTeam: '', toChairs: '', awards: [], concern: { has: false, details: '' } };
+
+function ReviewForm({ taskId, guideUrl, onSubmitted }: { taskId: string; guideUrl: string; onSubmitted: () => void }) {
+  const [d, setD] = useState<Draft | null>(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latest = useRef<Draft | null>(null);
+
+  useEffect(
+    () =>
+      onSnapshot(doc(db, 'reviews', taskId), (s) => {
+        if (latest.current) return; // keep local edits; the server copy only seeds the form
+        const r = s.data() ?? {};
+        const seeded: Draft = {
+          scores: r.scores ?? {},
+          recommendation: r.recommendation ?? null,
+          privacy: { ...EMPTY.privacy, ...(r.privacy ?? {}) },
+          toTeam: r.toTeam ?? '',
+          toChairs: r.toChairs ?? '',
+          awards: r.awards ?? [],
+          concern: { ...EMPTY.concern, ...(r.concern ?? {}) },
+        };
+        latest.current = seeded;
+        setD(seeded);
+      }),
+    [taskId],
+  );
+
+  async function save(next: Draft) {
+    SaveContext.set('Saving…');
+    try {
+      await updateDoc(doc(db, 'reviews', taskId), { ...next, updatedAt: serverTimestamp() });
+      SaveContext.set('Draft saved just now');
+    } catch {
+      SaveContext.set('Not saved: check your connection');
+    }
+  }
+  function change(patch: Partial<Draft>) {
+    const next = { ...latest.current!, ...patch };
+    latest.current = next;
+    setD(next);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => save(next), 700);
+  }
+
+  if (!d) return <div className="jk-card">Loading your draft…</div>;
+
+  const choice = (legend: string, options: readonly (readonly [string, string])[], value: string | null, pick: (v: string) => void) => (
+    <fieldset key={legend} className="jk-fieldset">
+      <legend>{legend}</legend>
+      <div className="jk-choices">
+        {options.map(([v, label]) => (
+          <button key={v} type="button" aria-pressed={value === v} className="jk-choice" onClick={() => pick(v)}>
+            {label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+
+  return (
+    <form className="jk-card jk-stack" onSubmit={(e) => e.preventDefault()}>
+      <div>
+        <h2 id="review-title">Your review</h2>
+        <p className="jk-muted">
+          {INTRO} Open each criterion to see what 1, 3 and 5 look like{safeHref(guideUrl) ? <>, or read the <ExtLink href={guideUrl}>full judging guide</ExtLink></> : ''}.
+        </p>
+      </div>
+      {CRITERIA.map((c) => (
+        <fieldset key={c.key} className="jk-fieldset">
+          <legend>{c.label}</legend>
+          <p className="jk-muted">{c.desc}</p>
+          <div className="jk-choices">
+            {[1, 2, 3, 4, 5].map((v) => (
+              <button key={v} type="button" aria-pressed={d.scores[c.key] === v} aria-label={`${c.label}: ${v} out of 5`} className="jk-choice jk-score" onClick={() => change({ scores: { ...d.scores, [c.key]: v } })}>
+                {v}
+              </button>
+            ))}
+          </div>
+          <details>
+            <summary>What 1, 3 and 5 look like</summary>
+            <dl className="jk-anchors">
+              <dt>1</dt>
+              <dd>{c.a1}</dd>
+              <dt>3</dt>
+              <dd>{c.a3}</dd>
+              <dt>5</dt>
+              <dd>{c.a5}</dd>
+            </dl>
+          </details>
+        </fieldset>
+      ))}
+      {choice('Overall recommendation', RECOMMENDATIONS, d.recommendation, (v) => change({ recommendation: v }))}
+
+      <div className="jk-subcard">
+        <h3>Personal data check</h3>
+        <p className="jk-muted">Not scored. A prototype does not need to meet CHI's data protection requirements yet; tell us whether it could plausibly be adjusted to.</p>
+        {PRIVACY.map((g) => choice(g.label, g.options, d.privacy[g.key], (v) => change({ privacy: { ...d.privacy, [g.key]: v } })))}
+        <div className="jk-field">
+          <label htmlFor="privacy-notes">Privacy notes for the chairs (optional)</label>
+          <textarea id="privacy-notes" rows={3} value={d.privacy.notes} onChange={(e) => change({ privacy: { ...d.privacy, notes: e.target.value } })} />
+        </div>
+      </div>
+
+      <div className="jk-field">
+        <label htmlFor="to-team">Comments for the team</label>
+        <span className="jk-muted">Shared with the team with the decision. Be specific and constructive.</span>
+        <textarea id="to-team" rows={5} value={d.toTeam} onChange={(e) => change({ toTeam: e.target.value })} />
+      </div>
+      <div className="jk-field">
+        <label htmlFor="to-chairs">Confidential comments for the chairs</label>
+        <span className="jk-muted">Never shown to the team.</span>
+        <textarea id="to-chairs" rows={3} value={d.toChairs} onChange={(e) => change({ toChairs: e.target.value })} />
+      </div>
+      <fieldset className="jk-fieldset">
+        <legend>Nominate for an award (optional)</legend>
+        {AWARDS.map(([k, label]) => (
+          <label key={k} className="jk-check">
+            <input type="checkbox" checked={d.awards.includes(k)} onChange={(e) => change({ awards: e.target.checked ? [...d.awards, k] : d.awards.filter((x) => x !== k) })} />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+      <div>
+        <label className="jk-check">
+          <input type="checkbox" checked={d.concern.has} onChange={(e) => change({ concern: { ...d.concern, has: e.target.checked } })} />I have a concern about open source or security
+        </label>
+        {d.concern.has && (
+          <div className="jk-field">
+            <label htmlFor="concern-details">What is the concern?</label>
+            <textarea id="concern-details" rows={3} value={d.concern.details} onChange={(e) => change({ concern: { ...d.concern, details: e.target.value } })} />
+          </div>
+        )}
+      </div>
+      {err && (
+        <p className="jk-error" role="alert">
+          {err}
+        </p>
+      )}
+      <div>
+        <button
+          type="button"
+          className="jk-btn jk-primary"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setErr('');
+            try {
+              if (timer.current) {
+                clearTimeout(timer.current);
+                await save(latest.current!);
+              }
+              await api('submitReview', { taskId });
+              onSubmitted();
+            } catch (e) {
+              setErr((e as Error).message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? 'Submitting…' : 'Submit review'}
+        </button>
+      </div>
+      <p className="jk-muted">Your answers save automatically as a draft. Nothing is shared with the chairs until you submit.</p>
+    </form>
+  );
+}
+
+const STATE_LABEL: Record<string, (t: OtherTask) => string> = {
+  submitted: () => 'Submitted',
+  returned: () => 'Sent back',
+  open: (t) => (t.started ? 'In progress' : 'Not started'),
+};
+
+function Tasks({ tasks, current, contact }: { tasks: OtherTask[]; current: string; contact: string }) {
+  return (
+    <div id="tasks" className="jk-card">
+      <h2>Your tasks</h2>
+      <ul className="jk-tasks">
+        {tasks.map((x) => (
+          <li key={x.taskId}>
+            {x.taskId === current || !x.url || x.state === 'returned' ? (
+              <span>
+                {x.submissionId} · {x.appName}
+              </span>
+            ) : (
+              <a href={new URL(x.url).pathname}>
+                {x.submissionId} · {x.appName}
+              </a>
+            )}
+            <span className="jk-muted">{x.taskId === current ? 'This task' : (STATE_LABEL[x.state]?.(x) ?? x.state)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="jk-muted">
+        Page not loading in mainland China? Try a VPN, or email <a href={`mailto:${contact}`}>{contact}</a>.
+      </p>
+    </div>
+  );
+}
+
+function NextTask({ tasks, current }: { tasks: OtherTask[]; current: string }) {
+  const next = tasks.find((x) => x.taskId !== current && x.state === 'open' && x.url);
+  return next ? <a href={new URL(next.url!).pathname}>Go to your next task: {next.submissionId} · {next.appName}</a> : <p>You have no other open tasks.</p>;
 }

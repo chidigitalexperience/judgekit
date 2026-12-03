@@ -205,6 +205,7 @@ async function result(kind: AuditKind, id: string, runId: string, body: Record<s
     logUrl: str(body.logUrl, 300),
   };
   let pack: Record<string, unknown> | undefined;
+  let livePack: Record<string, unknown> | undefined;
 
   if (errored) {
     record = { ...record, status: 'errored', error: str(body.error, 1000) ?? 'unknown error' };
@@ -216,6 +217,8 @@ async function result(kind: AuditKind, id: string, runId: string, body: Record<s
   } else if (kind === 'live') {
     const summary = cleanLiveSummary(body.summary);
     record = { ...record, summary, ...liveStatus(summary) };
+    pack = undefined;
+    livePack = { thirdParty: summary.thirdParty, trackers: summary.trackers, at: new Date().toISOString() };
   } else {
     const report = trimStrings(body.report) as AiReport;
     const errors = validate(report, SCHEMA);
@@ -265,6 +268,7 @@ async function result(kind: AuditKind, id: string, runId: string, body: Record<s
     if (!live || live.runId === runId || live.status !== 'running') {
       tx.set(auditRef, { id, [kind]: { ...record, wanted: false } }, { mergeFields: ['id', kind] });
       if (pack) tx.set(db.doc(`packs/${id}`), { audit: pack }, { merge: true });
+      if (livePack) tx.set(db.doc(`packs/${id}`), { live: livePack }, { merge: true });
     }
   });
   logger.info(`audit ${kind} ${id}: ${record.status}`);
