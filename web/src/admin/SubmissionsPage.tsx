@@ -4,20 +4,9 @@ import { Link } from 'react-router';
 import { db } from '../firebase';
 import { AUDIT_JOBS, CHECKS, requestAudit, rerunChecks } from './callables';
 import { ExtLink, safeHref } from './ExtLink';
+import { MARK, Mk, type Mark } from './marks';
 
 type Row = { id: string } & DocumentData;
-
-/** Status as shown in the grid (decided 3 Dec: passed / warning / failed / errored, reason on hover or click). */
-export type Mark = 'passed' | 'warning' | 'failed' | 'errored' | 'running' | 'queued' | 'none';
-export const MARK: Record<Mark, { symbol: string; label: string }> = {
-  passed: { symbol: '✓', label: 'Passed' },
-  warning: { symbol: '!', label: 'Warning' },
-  failed: { symbol: '✕', label: 'Failed' },
-  errored: { symbol: '?', label: "Errored: the check couldn't run" },
-  running: { symbol: '…', label: 'Running' },
-  queued: { symbol: '⏱', label: 'Queued' },
-  none: { symbol: '–', label: 'Not run' },
-};
 
 type Cell = { key: string; label: string; mark: Mark; reason: string };
 
@@ -195,13 +184,6 @@ export default function SubmissionsPage() {
   );
 }
 
-function Mk({ m }: { m: Mark }) {
-  return (
-    <span className={`mark ${m}`} aria-hidden="true">
-      {MARK[m].symbol}
-    </span>
-  );
-}
 
 const SCAN_PART: Record<string, string> = { secrets: 'Secrets', deps: 'Dependencies', code: 'Code scan', licence: 'Licence' };
 type Line = { mark: Mark; text: string };
