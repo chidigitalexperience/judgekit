@@ -2,7 +2,7 @@
 export default function TaskPage() {
   return (
     <main className="page">
-      <h1>CHI 2027 Digital Experience Competition</h1>
+      <h1>CHI Digital Experience Judging</h1>
       <p>Judging links are not active yet. You will receive yours by email from the chairs.</p>
     </main>
   );

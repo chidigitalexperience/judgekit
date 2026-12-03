@@ -38,7 +38,7 @@ export default function Admin() {
   if (gate.state === 'signedOut' || gate.state === 'denied' || gate.state === 'error') {
     return (
       <main className="page narrow">
-        <h1>judgekit</h1>
+        <h1>CHI Digital Experience Judging</h1>
         <p>Chairs of the CHI 2027 Digital Experience Competition sign in with Google.</p>
         {gate.state === 'denied' && (
           <p className="notice error" role="alert">
@@ -66,7 +66,7 @@ export default function Admin() {
   return (
     <>
       <header className="bar">
-        <strong>judgekit</strong>
+        <strong>CHI Digital Experience Judging</strong>
         <nav>
           <NavLink to="/admin/submissions">Submissions</NavLink>
           <NavLink to="/admin/import">Import</NavLink>
