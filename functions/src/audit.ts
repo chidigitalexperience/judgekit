@@ -232,7 +232,7 @@ async function result(kind: AuditKind, id: string, runId: string, body: Record<s
       record = {
         ...record,
         // Never a failure: anything flagged is a warning for a chair to read.
-        status: flags.worthChecking || flags.undeclaredData || flags.clientKeys || flags.injection ? 'warning' : 'passed',
+        status: Object.values(flags).some((n) => n > 0) ? 'warning' : 'passed',
         report,
         flags,
         usage: usage ? clean({ costUsd: Number(usage.costUsd) || undefined, turns: Number(usage.turns) || undefined, model: str(usage.model, 100) }) : undefined,
@@ -241,6 +241,8 @@ async function result(kind: AuditKind, id: string, runId: string, body: Record<s
           flags.undeclaredData ? `${flags.undeclaredData} undeclared data` : '',
           flags.clientKeys ? `${flags.clientKeys} client-side AI key` : '',
           flags.injection ? `${flags.injection} text aimed at AI reviewers` : '',
+          flags.programme ? 'programme data not from the official feed or not kept up to date' : '',
+          flags.pdfs ? `paper PDFs: ${report.programme_data?.pdfs.handling}` : '',
         ].filter(Boolean).join(' · ') + '.',
       };
       if (sha && sha === sub.pinnedSha) pack = { ...judgeSummary(report, sha, sub.repo_url), updatedAt: new Date().toISOString() };

@@ -403,6 +403,44 @@ function buildGroups(id: string, sub: DocumentData, audit: DocumentData | undefi
       if (a.key_location === 'client')
         aiItems.push({ mark: 'warning', check: 'AI key in client code', result: `API key for ${a.service} is in code sent to the browser.`, evidence: a.evidence?.[0] && <Where loc={a.evidence[0]} repo={repo} sha={ai.sha} /> });
     if (!aiItems.length) aiItems.push({ mark: 'passed', check: 'Nothing flagged', result: 'No undeclared data, client-side keys or items worth checking.' });
+    // Programme data and paper PDFs (asked for 3 Dec). Same rules as functions/src/auditLogic.ts programmeFlags.
+    const pd = r.programme_data;
+    if (!pd) {
+      aiItems.push({ mark: 'none', check: 'Programme data and paper PDFs', result: 'Not checked: this AI pass ran before the check was added. Queue a re-run.' });
+    } else {
+      const ev = (locs: Loc[] = []) =>
+        locs.slice(0, 4).map((e, k) => (
+          <div key={k}>
+            <Where loc={e} repo={repo} sha={ai.sha} />
+          </div>
+        ));
+      aiItems.push({
+        mark: pd.source === 'official_feed' ? 'passed' : 'warning',
+        check: 'Programme data source',
+        result: `${PROGRAMME_SOURCE[pd.source] ?? pd.source}. ${pd.detail}`,
+        evidence: (
+          <>
+            {(pd.feed_urls ?? []).slice(0, 4).map((u: string) => (
+              <div key={u}>
+                <code>{u}</code>
+              </div>
+            ))}
+            {ev(pd.evidence)}
+          </>
+        ),
+      });
+      aiItems.push({
+        mark: ['polls_version', 'refetches_latest', 'fetched_on_load'].includes(pd.updates) ? 'passed' : 'warning',
+        check: 'Programme updates',
+        result: PROGRAMME_UPDATES[pd.updates] ?? pd.updates,
+      });
+      aiItems.push({
+        mark: ['none', 'links_only'].includes(pd.pdfs?.handling) ? 'passed' : 'warning',
+        check: 'Paper PDFs',
+        result: `${PDF_HANDLING[pd.pdfs?.handling] ?? pd.pdfs?.handling}${pd.pdfs?.detail ? ` ${pd.pdfs.detail}` : ''}`,
+        evidence: ev(pd.pdfs?.evidence),
+      });
+    }
   }
   groups.push({
     key: 'ai',
@@ -416,6 +454,30 @@ function buildGroups(id: string, sub: DocumentData, audit: DocumentData | undefi
 
   return groups;
 }
+
+const PROGRAMME_SOURCE: Record<string, string> = {
+  official_feed: 'Uses the official programme feed',
+  other_source: 'Gets programme data from somewhere other than the official feed',
+  hardcoded: 'Programme is hard-coded in the repository',
+  none: 'Does not use programme data',
+  unclear: 'Not clear where programme data comes from',
+};
+const PROGRAMME_UPDATES: Record<string, string> = {
+  polls_version: 'Polls version.json and fetches new revisions while running (recommended).',
+  refetches_latest: 'Re-downloads latest.json on a timer while running.',
+  fetched_on_load: 'Fetches the programme each time the app opens; picks up changes on reload.',
+  bundled_at_build: 'Programme is copied in when the app is built: no updates during the conference.',
+  none: 'Never refreshes the programme.',
+  unclear: 'Not clear how the programme is kept up to date.',
+};
+const PDF_HANDLING: Record<string, string> = {
+  none: 'Does not touch paper PDFs.',
+  links_only: 'Links out to papers only (DOI / ACM DL).',
+  downloads: 'Downloads paper PDFs.',
+  stores: 'Stores paper PDFs or their text.',
+  processes: 'Parses, summarises or sends on paper PDF content.',
+  unclear: 'Not clear whether it handles paper PDFs.',
+};
 
 /** What the AI pass says about the app (reference for chairs; judges see the first parts). */
 function AiSummary({ sub, audit }: { sub: DocumentData; audit: DocumentData | undefined }) {

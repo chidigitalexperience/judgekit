@@ -88,11 +88,11 @@ try {
   // 1. Trigger runs all three checks on create.
   const s10 = await waitFor('DX-010 checks', async () => { const s = await get('submissions/DX-010'); return settled(s) && s; });
   assert.equal(s10.checks.app.status, 'passed');
-  assert.equal(s10.checks.icon.status, 'failed');
+  assert.equal(s10.checks.icon.status, 'warning');
   assert.match(s10.checks.icon.detail, /not hosted in the team repository/);
-  assert.equal(s10.checks.video.status, 'passed');
+  assert.equal(s10.checks.video.status, 'warning');
   assert.match(s10.checks.video.manual, /Unrecognised host/);
-  console.log('ok   DX-010: app passed, icon failed (outside repo), video passed with manual note');
+  console.log('ok   DX-010: app passed, icon warning (outside repo), video warning (check by hand)');
 
   const s11 = await waitFor('DX-011 checks', async () => { const s = await get('submissions/DX-011'); return settled(s) && s; });
   assert.equal(s11.checks.app.status, 'failed');
@@ -129,7 +129,7 @@ try {
 
   const chair = await googleToken('chair@example.org');
   const one = await call('rerunChecks', { ids: ['DX-010'], checks: ['app'] }, chair);
-  assert.deepEqual(one.result, { ran: 1, passed: 1, failed: 0, errored: 0 });
+  assert.deepEqual(one.result, { ran: 1, passed: 1, warning: 0, failed: 0, errored: 0 });
   const errOnly = await call('rerunChecks', { onlyErrored: true }, chair);
   assert.equal(errOnly.result.ran, 0);
   console.log('ok   chair re-ran one check; "re-run all errored" found nothing errored');

@@ -303,7 +303,33 @@ export type AiReport = {
   ai_components: { service: string; user_data_sent: string; key_location: string; evidence?: Loc[] }[];
   worth_checking: { summary: string; kind: string; location: Loc }[];
   injection_attempts: (Loc & { note?: string })[];
+  /** Missing in reports from before 3 Dec. */
+  programme_data?: {
+    source: string;
+    feed_urls: string[];
+    updates: string;
+    detail: string;
+    evidence: Loc[];
+    pdfs: { handling: string; detail: string; evidence: Loc[] };
+  };
 };
+
+/**
+ * Programme data (asked for 3 Dec): a warning unless the app reads the
+ * official feed and refreshes it while running, and unless it leaves paper
+ * PDFs alone (links out only).
+ */
+export const PROGRAMME_OK_SOURCE = ['official_feed'];
+export const PROGRAMME_OK_UPDATES = ['polls_version', 'refetches_latest', 'fetched_on_load'];
+export const PDF_OK = ['none', 'links_only'];
+export function programmeFlags(r: AiReport) {
+  const p = r.programme_data;
+  if (!p) return { programme: 0, pdfs: 0 };
+  return {
+    programme: !PROGRAMME_OK_SOURCE.includes(p.source) || !PROGRAMME_OK_UPDATES.includes(p.updates) ? 1 : 0,
+    pdfs: PDF_OK.includes(p.pdfs?.handling) ? 0 : 1,
+  };
+}
 
 /** Link to a file at the pinned commit, for GitHub, GitLab and Codeberg; null otherwise. */
 export function fileLink(repoUrl: string | undefined, sha: string, loc: Loc): string | null {
@@ -349,5 +375,6 @@ export function aiFlags(r: AiReport) {
     injection: r.injection_attempts.length,
     undeclaredData: r.personal_data.filter((p) => p.declared === 'no').length,
     clientKeys: r.ai_components.filter((a) => a.key_location === 'client').length,
+    ...programmeFlags(r),
   };
 }

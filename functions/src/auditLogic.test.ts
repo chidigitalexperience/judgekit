@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   aiFlags,
+  programmeFlags,
   cleanLiveSummary,
   cleanScanSummary,
   declaredToSpdx,
@@ -130,6 +131,14 @@ const report: AiReport = {
   ai_components: [{ service: 'OpenAI', user_data_sent: 'chat text', key_location: 'client' }],
   worth_checking: [{ summary: 'Key in client code', kind: 'exposed_secret', location: { file: 'src/ai.ts', line: 2 } }],
   injection_attempts: [],
+  programme_data: {
+    source: 'official_feed',
+    feed_urls: ['https://chidigitalexperience.org/data/chi2026/latest.json'],
+    updates: 'polls_version',
+    detail: 'Polls version.json every minute.',
+    evidence: [{ file: 'src/feed.ts', line: 10 }],
+    pdfs: { handling: 'links_only', detail: 'Links to the ACM DL.', evidence: [] },
+  },
 };
 
 describe('AI report', () => {
@@ -148,7 +157,22 @@ describe('AI report', () => {
     const j = judgeSummary(report, 'abc123', 'https://github.com/test-org/alpha-app');
     expect(j.worth_checking[0].url).toBe('https://github.com/test-org/alpha-app/blob/abc123/src/ai.ts#L2');
     expect(JSON.stringify(j)).not.toMatch(/evidence|injection|functional/);
-    expect(aiFlags(report)).toEqual({ worthChecking: 1, injection: 0, undeclaredData: 1, clientKeys: 1 });
+    expect(aiFlags(report)).toEqual({ worthChecking: 1, injection: 0, undeclaredData: 1, clientKeys: 1, programme: 0, pdfs: 0 });
+  });
+
+  it('warns on programme data not from the feed, not refreshed, or paper PDFs', () => {
+    const pd = report.programme_data!;
+    const f = (p: Partial<typeof pd>) => programmeFlags({ ...report, programme_data: { ...pd, ...p } });
+    expect(f({})).toEqual({ programme: 0, pdfs: 0 });
+    expect(f({ updates: 'fetched_on_load' })).toEqual({ programme: 0, pdfs: 0 });
+    expect(f({ source: 'other_source' }).programme).toBe(1);
+    expect(f({ source: 'hardcoded' }).programme).toBe(1);
+    expect(f({ updates: 'bundled_at_build' }).programme).toBe(1);
+    expect(f({ pdfs: { handling: 'stores', detail: '', evidence: [] } }).pdfs).toBe(1);
+    expect(f({ pdfs: { handling: 'processes', detail: '', evidence: [] } }).pdfs).toBe(1);
+    const { programme_data: _, ...old } = report;
+    expect(programmeFlags(old)).toEqual({ programme: 0, pdfs: 0 });
+    expect(validate({ ...report, programme_data: { ...pd, updates: 'weekly' } }, schema)[0]).toMatch(/programme_data.updates: not one of/);
   });
 
   it('links files on known hosts only', () => {

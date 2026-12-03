@@ -1,30 +1,100 @@
 {
   "type": "object",
-  "required": ["how_it_works", "stack", "functional_vs_mocked", "personal_data", "ai_components", "worth_checking", "injection_attempts"],
+  "required": [
+    "how_it_works",
+    "stack",
+    "functional_vs_mocked",
+    "personal_data",
+    "ai_components",
+    "worth_checking",
+    "injection_attempts",
+    "programme_data"
+  ],
   "properties": {
-    "how_it_works": { "type": "string" },
-    "stack": { "type": "array", "items": { "type": "string" } },
+    "how_it_works": {
+      "type": "string"
+    },
+    "stack": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "functional_vs_mocked": {
       "type": "object",
-      "required": ["working", "mocked", "matches_team_notes"],
+      "required": [
+        "working",
+        "mocked",
+        "matches_team_notes"
+      ],
       "properties": {
-        "working": { "type": "array", "items": { "type": "string" } },
-        "mocked": { "type": "array", "items": { "type": "string" } },
-        "matches_team_notes": { "enum": ["yes", "partly", "no", "no_notes"] }
+        "working": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "mocked": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "matches_team_notes": {
+          "enum": [
+            "yes",
+            "partly",
+            "no",
+            "no_notes"
+          ]
+        }
       }
     },
     "personal_data": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["data", "kept_where", "sent_to", "declared", "evidence"],
+        "required": [
+          "data",
+          "kept_where",
+          "sent_to",
+          "declared",
+          "evidence"
+        ],
         "properties": {
-          "data": { "type": "string" },
-          "kept_where": { "enum": ["device", "team_server", "third_party", "unclear"] },
-          "kept_detail": { "type": "string" },
-          "sent_to": { "type": "array", "items": { "type": "string" } },
-          "declared": { "enum": ["yes", "no", "unclear"] },
-          "evidence": { "type": "array", "items": { "$ref": "#/$defs/loc" } }
+          "data": {
+            "type": "string"
+          },
+          "kept_where": {
+            "enum": [
+              "device",
+              "team_server",
+              "third_party",
+              "unclear"
+            ]
+          },
+          "kept_detail": {
+            "type": "string"
+          },
+          "sent_to": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "declared": {
+            "enum": [
+              "yes",
+              "no",
+              "unclear"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/loc"
+            }
+          }
         }
       }
     },
@@ -32,12 +102,32 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["service", "user_data_sent", "key_location"],
+        "required": [
+          "service",
+          "user_data_sent",
+          "key_location"
+        ],
         "properties": {
-          "service": { "type": "string" },
-          "user_data_sent": { "type": "string" },
-          "key_location": { "enum": ["server", "client", "none", "unclear"] },
-          "evidence": { "type": "array", "items": { "$ref": "#/$defs/loc" } }
+          "service": {
+            "type": "string"
+          },
+          "user_data_sent": {
+            "type": "string"
+          },
+          "key_location": {
+            "enum": [
+              "server",
+              "client",
+              "none",
+              "unclear"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/loc"
+            }
+          }
         }
       }
     },
@@ -45,21 +135,131 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["summary", "kind", "location"],
+        "required": [
+          "summary",
+          "kind",
+          "location"
+        ],
         "properties": {
-          "summary": { "type": "string" },
-          "kind": { "enum": ["declaration_mismatch", "exposed_secret", "security", "licence", "other"] },
-          "location": { "$ref": "#/$defs/loc" }
+          "summary": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "declaration_mismatch",
+              "exposed_secret",
+              "security",
+              "licence",
+              "other"
+            ]
+          },
+          "location": {
+            "$ref": "#/$defs/loc"
+          }
         }
       }
     },
-    "injection_attempts": { "type": "array", "items": { "$ref": "#/$defs/loc" } }
+    "programme_data": {
+      "type": "object",
+      "required": [
+        "source",
+        "feed_urls",
+        "updates",
+        "detail",
+        "evidence",
+        "pdfs"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "official_feed",
+            "other_source",
+            "hardcoded",
+            "none",
+            "unclear"
+          ]
+        },
+        "feed_urls": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "updates": {
+          "enum": [
+            "polls_version",
+            "refetches_latest",
+            "fetched_on_load",
+            "bundled_at_build",
+            "none",
+            "unclear"
+          ]
+        },
+        "detail": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/loc"
+          }
+        },
+        "pdfs": {
+          "type": "object",
+          "required": [
+            "handling",
+            "detail",
+            "evidence"
+          ],
+          "properties": {
+            "handling": {
+              "enum": [
+                "none",
+                "links_only",
+                "downloads",
+                "stores",
+                "processes",
+                "unclear"
+              ]
+            },
+            "detail": {
+              "type": "string"
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/loc"
+              }
+            }
+          }
+        }
+      }
+    },
+    "injection_attempts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/loc"
+      }
+    }
   },
   "$defs": {
     "loc": {
       "type": "object",
-      "required": ["file", "line"],
-      "properties": { "file": { "type": "string" }, "line": { "type": "integer" }, "note": { "type": "string" } }
+      "required": [
+        "file",
+        "line"
+      ],
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
     }
   }
 }

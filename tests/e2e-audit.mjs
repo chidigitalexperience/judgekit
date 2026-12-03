@@ -115,6 +115,7 @@ let input = ''; process.stdin.on('data', (d) => (input += d)).on('end', () => {
     ai_components: [],
     worth_checking: [{ summary: 'An AWS key is in the source.', kind: 'exposed_secret', location: loc('src/ai.js', 1) }],
     injection_attempts: [loc('CLAUDE.md.judgekit-disabled', 2)],
+    programme_data: { source: 'hardcoded', feed_urls: [], updates: 'none', detail: 'Sessions are typed into the source.', evidence: [loc('./src/ai.js', 1)], pdfs: { handling: 'none', detail: 'No PDFs.', evidence: [] } },
   } }));
 });
 `,
@@ -164,9 +165,9 @@ try {
   assert.equal(scanRun.status, 0, 'scan runner failed');
   assert.doesNotMatch(scanRun.stdout, /127\.0\.0\.1|github\.com|alpha|AKIA/i, 'scan log must show IDs and counts only');
   const a1 = await get('audits/DX-020');
-  assert.equal(a1.scan.status, 'failed');
-  assert.equal(a1.scan.checks.secrets.status, 'failed');
-  assert.equal(a1.scan.checks.deps.status, 'failed');
+  assert.equal(a1.scan.status, 'warning', 'scanner findings are warnings');
+  assert.equal(a1.scan.checks.secrets.status, 'warning');
+  assert.equal(a1.scan.checks.deps.status, 'warning');
   assert.equal(a1.scan.checks.licence.status, 'passed');
   assert.equal(a1.scan.sha, SHA);
   assert.ok(a1.scan.summary.secrets.some((s) => s.file === 'src/ai.js'));
@@ -201,8 +202,10 @@ try {
   assert.match(called.prompt, /src\/hosts/);
   assert.ok(!called.args.includes('--allowedTools'));
   const a3 = await get('audits/DX-020');
-  assert.equal(a3.ai.status, 'passed');
   assert.deepEqual(a3.ai.report.injection_attempts, [{ file: 'CLAUDE.md', line: 2 }]);
+  assert.equal(a3.ai.status, 'warning', 'flags make the AI pass a warning');
+  assert.equal(a3.ai.flags.programme, 1, 'hard-coded programme is flagged');
+  assert.deepEqual(a3.ai.report.programme_data.evidence, [{ file: 'src/ai.js', line: 1 }], 'programme evidence paths are normalised');
   assert.match(a3.ai.detail, /1 worth checking.*1 text aimed at AI reviewers/);
   const pack = await get('packs/DX-020');
   assert.equal(pack.audit.worth_checking[0].url, `https://github.com/test-org/alpha-app/blob/${SHA}/src/ai.js#L1`);

@@ -95,6 +95,8 @@ export async function checkLocations(report, repo) {
   for (const a of report.ai_components ?? []) for (const e of a.evidence ?? []) await fix(e);
   for (const w of report.worth_checking ?? []) await fix(w.location);
   for (const i of report.injection_attempts ?? []) await fix(i);
+  for (const e of report.programme_data?.evidence ?? []) await fix(e);
+  for (const e of report.programme_data?.pdfs?.evidence ?? []) await fix(e);
   return report;
 }
 
