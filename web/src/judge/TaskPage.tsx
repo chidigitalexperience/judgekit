@@ -3,7 +3,7 @@
 // is a click. Only Auth and Firestore are loaded; judge functions are reached
 // on this domain at /api/* (Hosting rewrites).
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { signInWithCustomToken } from 'firebase/auth';
 import { doc, onSnapshot, serverTimestamp, updateDoc, type DocumentData } from 'firebase/firestore';
 import { useParams } from 'react-router';
@@ -135,21 +135,10 @@ export default function TaskPage() {
           <Pack submissionId={t.gate.submissionId} />
           <aside aria-labelledby="review-title" className="jk-aside">
             {mode === 'review' ? <ReviewForm taskId={t.taskId} onSubmitted={() => setMode('submitted')} /> : (
-              <div className="jk-card" role="status">
-                <h2 id="review-title">Review submitted</h2>
-                <p>Thank you. Your review is saved and read-only. Contact the chairs if you need to change it.</p>
-                <NextTask tasks={t.tasks} current={t.taskId} />
-              </div>
+              <Submitted taskId={t.taskId} next={<NextTask tasks={t.tasks} current={t.taskId} />} />
             )}
           </aside>
         </main>
-      )}
-      {t.contact && (
-        <div className="jk-wrap">
-          <p className="jk-help">
-            Page not loading in mainland China? Try a VPN, or email <a href={`mailto:${t.contact}`}>{t.contact}</a>.
-          </p>
-        </div>
       )}
     </Shell>
   );
@@ -732,6 +721,69 @@ function ReviewForm({ taskId, onSubmitted }: { taskId: string; onSubmitted: () =
 }
 
 
+
+/** A submitted review, read-only, so a judge returning to the link can see what they sent. */
+function Submitted({ taskId, next }: { taskId: string; next: React.ReactNode }) {
+  const [r, setR] = useState<DocumentData | null>(null);
+  useEffect(() => onSnapshot(doc(db, 'reviews', taskId), (d) => setR(d.data() ?? null), () => setR(null)), [taskId]);
+  const at = r?.submittedAt?.toDate?.() as Date | undefined;
+  const label = (opts: readonly (readonly [string, string])[], v: unknown) => opts.find(([k]) => k === v)?.[1] ?? '—';
+  return (
+    <section className="jk-done" role="status" aria-labelledby="review-title">
+      <div className="jk-done-head">
+        <h2 id="review-title">✓ Review submitted</h2>
+        {at && <span>{at.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</span>}
+      </div>
+      <div className="jk-done-body">
+        <p>Thank you. To change anything, reply to the email your link came in.</p>
+        {next}
+        {r && (
+          <>
+            <h3>Your scores</h3>
+            <dl className="jk-done-list">
+              {CRITERIA.map((c) => (
+                <Fragment key={c.key}>
+                  <dt>{c.label}</dt>
+                  <dd>{r.scores?.[c.key] ?? '—'} / 5</dd>
+                </Fragment>
+              ))}
+              <dt>Overall recommendation</dt>
+              <dd>{label(RECOMMENDATIONS, r.recommendation)}</dd>
+            </dl>
+            <h3>Personal data check</h3>
+            <dl className="jk-done-list">
+              {PRIVACY.map((g) => (
+                <Fragment key={g.key}>
+                  <dt>{g.label}</dt>
+                  <dd>{label(g.options, r.privacy?.[g.key])}</dd>
+                </Fragment>
+              ))}
+            </dl>
+            {r.privacy?.notes && <p className="jk-pre">{r.privacy.notes}</p>}
+            <h3>Comments for the team</h3>
+            <p className="jk-pre">{r.toTeam || '—'}</p>
+            {r.toChairs && (
+              <>
+                <h3>Confidential comments for the chairs</h3>
+                <p className="jk-pre">{r.toChairs}</p>
+              </>
+            )}
+            {(r.awards ?? []).length > 0 && (
+              <p>
+                <strong>Nominated for:</strong> {(r.awards as string[]).map((a) => label(AWARDS, a)).join(', ')}
+              </p>
+            )}
+            {r.concern?.has && (
+              <p>
+                <strong>Open source or security concern:</strong> {r.concern.details}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
 
 function NextTask({ tasks, current }: { tasks: OtherTask[]; current: string }) {
   const next = tasks.find((x) => x.taskId !== current && x.state === 'open' && x.url);

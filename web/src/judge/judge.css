@@ -142,9 +142,18 @@ ul.jk-todo li { padding: 0.1rem 0; }
 .jk-submit .jk-callout { margin-bottom: 0.75rem; }
 .jk-fieldset.jk-missing > legend { float: left; width: 100%; margin-bottom: 0.4rem; }
 .jk-fieldset.jk-missing > legend + * { clear: both; }
-.jk-help { padding: 0 0 1.5rem; font-size: 0.85rem; color: var(--muted); text-align: center; }
 
 /* Wide screens: the entry stays in view while the review form scrolls; a long entry scrolls on its own */
 @media (min-width: 60rem) {
   .jk-main > .jk-pack { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; overscroll-behavior: contain; padding-right: 0.25rem; }
 }
+
+/* Submitted review, read-only */
+.jk-done { background: #fff; border: 2px solid var(--ok, #2e7d4f); border-radius: var(--R); overflow: hidden; }
+.jk-done-head { background: var(--ok, #2e7d4f); color: #fff; padding: 0.75rem 1.25rem; display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+.jk-done-head h2 { color: #fff; margin: 0; }
+.jk-done-body { padding: 1rem 1.25rem 1.25rem; }
+.jk-done-body h3 { margin: 1.25rem 0 0.4rem; font-size: 1rem; }
+.jk-done-list { display: grid; grid-template-columns: 1fr auto; gap: 0.3rem 1rem; margin: 0; }
+.jk-done-list dt { color: var(--muted); }
+.jk-done-list dd { margin: 0; font-weight: 600; text-align: right; }
