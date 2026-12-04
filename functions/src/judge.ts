@@ -76,7 +76,6 @@ export const openTask = onCall(JUDGE_OPTS, async (req) => {
     started: Boolean(t.conflictCheck),
     judgeName: judge.name ?? '',
     deadline: settings.deadline ?? '15 January 2027',
-    guideUrl: settings.guideUrl ?? '',
     contact: settings.fromAddress ?? 'app@chi2027.acm.org',
     gate: { submissionId: t.submissionId, appName: sub.app_name ?? '', members: sub.members ?? [], country: sub.country ?? '', iconUrl: sub.icon_url ?? '' },
     tasks: others.docs

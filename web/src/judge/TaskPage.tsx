@@ -9,6 +9,7 @@ import { doc, onSnapshot, serverTimestamp, updateDoc, type DocumentData } from '
 import { useParams } from 'react-router';
 import { auth, db } from './firebase';
 import { ExtLink, safeHref } from '../admin/ExtLink';
+import { progress } from './progress';
 import { AWARDS, CONFLICT_LIST, CRITERIA, INTRO, PRIVACY, RECOMMENDATIONS } from './rubric';
 import './judge.css';
 
@@ -19,7 +20,6 @@ type Opened = {
   started: boolean;
   judgeName: string;
   deadline: string;
-  guideUrl: string;
   contact: string;
   gate: { submissionId: string; appName: string; members: { name: string; affiliation: string | null }[]; country: string };
   tasks: OtherTask[];
@@ -95,7 +95,7 @@ export default function TaskPage() {
   };
 
   return (
-    <Shell judge={t.judgeName} guideUrl={t.guideUrl} taskCount={t.tasks.length}>
+    <Shell judge={t.judgeName}>
       <TaskBar index={index} count={t.tasks.length} deadline={t.deadline} canReport={mode === 'review'} onReport={openConflict} />
       {mode === 'gate' && <Gate t={t} onStart={async () => { await api('startTask', { taskId: t.taskId }); setMode('review'); }} onConflict={openConflict} />}
       {mode === 'conflict' && (
@@ -119,24 +119,41 @@ export default function TaskPage() {
       )}
       {(mode === 'review' || mode === 'submitted') && (
         <main className="jk-main">
+          {mode === 'review' && (
+            <ol className="jk-steps" aria-label="How to review this entry">
+              <li>
+                <span className="jk-step">1</span> <span><strong>Try the app</strong> and watch the walkthrough video.</span>
+              </li>
+              <li>
+                <span className="jk-step">2</span> <span><strong>Read</strong> how it works and what the team says.</span>
+              </li>
+              <li>
+                <span className="jk-step">3</span> <span><strong>Score it</strong> on the right, write comments for the team, and submit. Your draft saves as you go.</span>
+              </li>
+            </ol>
+          )}
           <Pack submissionId={t.gate.submissionId} />
           <aside aria-labelledby="review-title" className="jk-aside">
-            {mode === 'review' ? <ReviewForm taskId={t.taskId} guideUrl={t.guideUrl} onSubmitted={() => setMode('submitted')} /> : (
+            {mode === 'review' ? <ReviewForm taskId={t.taskId} onSubmitted={() => setMode('submitted')} /> : (
               <div className="jk-card" role="status">
                 <h2 id="review-title">Review submitted</h2>
                 <p>Thank you. Your review is saved and read-only. Contact the chairs if you need to change it.</p>
                 <NextTask tasks={t.tasks} current={t.taskId} />
               </div>
             )}
-            <Tasks tasks={t.tasks} current={t.taskId} contact={t.contact} />
           </aside>
         </main>
+      )}
+      {t.contact && (
+        <p className="jk-help">
+          Page not loading in mainland China? Try a VPN, or email <a href={`mailto:${t.contact}`}>{t.contact}</a>.
+        </p>
       )}
     </Shell>
   );
 }
 
-function Shell({ children, judge, guideUrl, taskCount }: { children: React.ReactNode; judge?: string; guideUrl?: string; taskCount?: number }) {
+function Shell({ children, judge }: { children: React.ReactNode; judge?: string }) {
   return (
     <div className="jk">
       <header className="jk-header">
@@ -146,10 +163,8 @@ function Shell({ children, judge, guideUrl, taskCount }: { children: React.React
             <span className="jk-title">Judging</span>
           </div>
           {judge !== undefined && (
-            <nav aria-label="Your tasks" className="jk-nav">
+            <nav aria-label="Judge" className="jk-nav">
               <span className="jk-strong">{judge}</span>
-              {safeHref(guideUrl) && <ExtLink href={guideUrl}>Judging guide</ExtLink>}
-              {taskCount ? <a href="#tasks">Your tasks ({taskCount})</a> : null}
             </nav>
           )}
         </div>
@@ -318,6 +333,9 @@ function Pack({ submissionId }: { submissionId: string }) {
           </div>
         </div>
         {p.one_liner && <p>{p.one_liner}</p>}
+        <h2 className="jk-stephead">
+          <span className="jk-step">1</span> Try it
+        </h2>
         <div className="jk-actions">
           {safeHref(p.app_url) && (
             <ExtLink href={p.app_url} className="jk-btn jk-primary">
@@ -335,7 +353,9 @@ function Pack({ submissionId }: { submissionId: string }) {
 
       <div className="jk-card">
         <div className="jk-sechead">
-          <h2>How the app works</h2>
+          <h2 className="jk-stephead">
+            <span className="jk-step">2</span> How the app works
+          </h2>
           <span className="jk-muted">Automated summary of the code at the deadline</span>
         </div>
         {a ? (
@@ -379,7 +399,9 @@ function Pack({ submissionId }: { submissionId: string }) {
       </div>
 
       <div className="jk-card">
-        <h2>From the team</h2>
+        <h2 className="jk-stephead">
+          <span className="jk-step">2</span> From the team
+        </h2>
         {audience.length > 0 && (
           <>
             <h3>Who it is for</h3>
@@ -410,8 +432,13 @@ function Pack({ submissionId }: { submissionId: string }) {
           <div>
             <h3>Team</h3>
             <p>
-              {(p.members ?? []).map((m: { name: string; affiliation: string | null }) => `${m.name}${m.affiliation ? ` — ${m.affiliation}` : ''}`).join('; ')}
-              {p.country ? `, ${p.country}` : ''}
+              {(p.members ?? []).map((m: { name: string; affiliation: string | null }, i: number) => (
+                <span key={i} className="jk-member">
+                  {m.name}
+                  {m.affiliation ? ` — ${m.affiliation}` : ''}
+                </span>
+              ))}
+              {p.country && <span className="jk-muted">Based in {p.country}</span>}
             </p>
           </div>
         </div>
@@ -425,7 +452,9 @@ function Pack({ submissionId }: { submissionId: string }) {
 
       <div className="jk-card" aria-labelledby="data-title">
         <div className="jk-sechead">
-          <h2 id="data-title">Personal data: what it stores and shares</h2>
+          <h2 id="data-title" className="jk-stephead">
+            <span className="jk-step">2</span> Personal data: what it stores and shares
+          </h2>
           <span className="jk-muted">Team's declaration compared with the automated audit</span>
         </div>
         <div className="jk-quote">
@@ -491,10 +520,11 @@ type Draft = {
 };
 const EMPTY: Draft = { scores: {}, recommendation: null, privacy: { match: null, clear: null, fixable: null, notes: '' }, toTeam: '', toChairs: '', awards: [], concern: { has: false, details: '' } };
 
-function ReviewForm({ taskId, guideUrl, onSubmitted }: { taskId: string; guideUrl: string; onSubmitted: () => void }) {
+function ReviewForm({ taskId, onSubmitted }: { taskId: string; onSubmitted: () => void }) {
   const [d, setD] = useState<Draft | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [tried, setTried] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef<Draft | null>(null);
 
@@ -537,8 +567,11 @@ function ReviewForm({ taskId, guideUrl, onSubmitted }: { taskId: string; guideUr
 
   if (!d) return <div className="jk-card">Loading your draft…</div>;
 
-  const choice = (legend: string, options: readonly (readonly [string, string])[], value: string | null, pick: (v: string) => void) => (
-    <fieldset key={legend} className="jk-fieldset">
+  const prog = progress(d);
+  const missingIds = new Set(prog.missing.map((m) => m.id));
+  const mark = (id: string) => (tried && missingIds.has(id) ? ' jk-missing' : '');
+  const choice = (id: string, legend: string, options: readonly (readonly [string, string])[], value: string | null, pick: (v: string) => void) => (
+    <fieldset key={legend} id={id} className={`jk-fieldset${mark(id)}`}>
       <legend>{legend}</legend>
       <div className="jk-choices">
         {options.map(([v, label]) => (
@@ -551,15 +584,20 @@ function ReviewForm({ taskId, guideUrl, onSubmitted }: { taskId: string; guideUr
   );
 
   return (
-    <form className="jk-card jk-stack" onSubmit={(e) => e.preventDefault()}>
-      <div>
-        <h2 id="review-title">Your review</h2>
+    <form className="jk-form jk-stack" onSubmit={(e) => e.preventDefault()}>
+      <div className="jk-form-head">
+        <span className="jk-eyebrow">Fill in</span>
+        <h2 id="review-title" className="jk-stephead">
+          <span className="jk-step">3</span> Your review
+        </h2>
+      </div>
+      <div className="jk-form-intro">
         <p className="jk-muted">
-          {INTRO} Open each criterion to see what 1, 3 and 5 look like{safeHref(guideUrl) ? <>, or read the <ExtLink href={guideUrl}>full judging guide</ExtLink></> : ''}.
+          {INTRO} Open “What 1, 3 and 5 look like” under each criterion for examples.
         </p>
       </div>
       {CRITERIA.map((c) => (
-        <fieldset key={c.key} className="jk-fieldset">
+        <fieldset key={c.key} id={`q-${c.key}`} className={`jk-fieldset${mark(`q-${c.key}`)}`}>
           <legend>{c.label}</legend>
           <p className="jk-muted">{c.desc}</p>
           <div className="jk-choices">
@@ -582,19 +620,19 @@ function ReviewForm({ taskId, guideUrl, onSubmitted }: { taskId: string; guideUr
           </details>
         </fieldset>
       ))}
-      {choice('Overall recommendation', RECOMMENDATIONS, d.recommendation, (v) => change({ recommendation: v }))}
+      {choice('q-recommendation', 'Overall recommendation', RECOMMENDATIONS, d.recommendation, (v) => change({ recommendation: v }))}
 
       <div className="jk-subcard">
         <h3>Personal data check</h3>
         <p className="jk-muted">Not scored. A prototype does not need to meet CHI's data protection requirements yet; tell us whether it could plausibly be adjusted to.</p>
-        {PRIVACY.map((g) => choice(g.label, g.options, d.privacy[g.key], (v) => change({ privacy: { ...d.privacy, [g.key]: v } })))}
+        {PRIVACY.map((g) => choice(`q-privacy-${g.key}`, g.label, g.options, d.privacy[g.key], (v) => change({ privacy: { ...d.privacy, [g.key]: v } })))}
         <div className="jk-field">
           <label htmlFor="privacy-notes">Privacy notes for the chairs (optional)</label>
           <textarea id="privacy-notes" rows={3} value={d.privacy.notes} onChange={(e) => change({ privacy: { ...d.privacy, notes: e.target.value } })} />
         </div>
       </div>
 
-      <div className="jk-field">
+      <div className={`jk-field${mark('to-team')}`}>
         <label htmlFor="to-team">Comments for the team</label>
         <span className="jk-muted">Shared with the team with the decision. Be specific and constructive.</span>
         <textarea id="to-team" rows={5} value={d.toTeam} onChange={(e) => change({ toTeam: e.target.value })} />
@@ -618,7 +656,7 @@ function ReviewForm({ taskId, guideUrl, onSubmitted }: { taskId: string; guideUr
           <input type="checkbox" checked={d.concern.has} onChange={(e) => change({ concern: { ...d.concern, has: e.target.checked } })} />I have a concern about open source or security
         </label>
         {d.concern.has && (
-          <div className="jk-field">
+          <div className={`jk-field${mark('concern-details')}`}>
             <label htmlFor="concern-details">What is the concern?</label>
             <textarea id="concern-details" rows={3} value={d.concern.details} onChange={(e) => change({ concern: { ...d.concern, details: e.target.value } })} />
           </div>
@@ -629,12 +667,44 @@ function ReviewForm({ taskId, guideUrl, onSubmitted }: { taskId: string; guideUr
           {err}
         </p>
       )}
-      <div>
+      <div className="jk-submit">
+        <p className="jk-progress" aria-live="polite">
+          <strong>
+            {prog.done} of {prog.total} answered
+          </strong>
+          {prog.missing.length === 0 && ': ready to submit.'}
+        </p>
+        {prog.missing.length > 0 && (
+          <div className={tried ? 'jk-callout jk-warn' : ''}>
+            <p className="jk-muted">{tried ? 'Answer these before you submit:' : 'Still to answer:'}</p>
+            <ul className="jk-todo">
+              {prog.missing.map((m) => (
+                <li key={m.id}>
+                  <a
+                    href={`#${m.id}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      const el = document.getElementById(m.id);
+                      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                      (el?.matches('textarea') ? el : el?.querySelector<HTMLElement>('button, textarea'))?.focus({ preventScroll: true });
+                    }}
+                  >
+                    {m.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <button
           type="button"
           className="jk-btn jk-primary"
           disabled={busy}
           onClick={async () => {
+            if (prog.missing.length) {
+              setTried(true);
+              return;
+            }
             setBusy(true);
             setErr('');
             try {
@@ -659,38 +729,7 @@ function ReviewForm({ taskId, guideUrl, onSubmitted }: { taskId: string; guideUr
   );
 }
 
-const STATE_LABEL: Record<string, (t: OtherTask) => string> = {
-  submitted: () => 'Submitted',
-  returned: () => 'Sent back',
-  open: (t) => (t.started ? 'In progress' : 'Not started'),
-};
 
-function Tasks({ tasks, current, contact }: { tasks: OtherTask[]; current: string; contact: string }) {
-  return (
-    <div id="tasks" className="jk-card">
-      <h2>Your tasks</h2>
-      <ul className="jk-tasks">
-        {tasks.map((x) => (
-          <li key={x.taskId}>
-            {x.taskId === current || !x.url || x.state === 'returned' ? (
-              <span>
-                {x.submissionId} · {x.appName}
-              </span>
-            ) : (
-              <a href={new URL(x.url).pathname}>
-                {x.submissionId} · {x.appName}
-              </a>
-            )}
-            <span className="jk-muted">{x.taskId === current ? 'This task' : (STATE_LABEL[x.state]?.(x) ?? x.state)}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="jk-muted">
-        Page not loading in mainland China? Try a VPN, or email <a href={`mailto:${contact}`}>{contact}</a>.
-      </p>
-    </div>
-  );
-}
 
 function NextTask({ tasks, current }: { tasks: OtherTask[]; current: string }) {
   const next = tasks.find((x) => x.taskId !== current && x.state === 'open' && x.url);

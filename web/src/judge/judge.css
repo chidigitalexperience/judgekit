@@ -39,7 +39,7 @@
 .jk-pill { margin-left: auto; font-size: 0.85rem; color: var(--muted); background: var(--alt); border-radius: 999px; padding: 0.2rem 0.75rem; }
 
 .jk-main { max-width: 72rem; margin: 0 auto; padding: 1rem; display: grid; gap: 1rem; }
-@media (min-width: 60rem) { .jk-main { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; } }
+@media (min-width: 60rem) { .jk-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
 .jk-narrow { max-width: 42rem; margin: 0 auto; padding: 1.5rem 1rem; }
 .jk-center { text-align: center; padding: 3rem 1rem; }
 .jk-pack, .jk-aside { display: grid; gap: 1rem; min-width: 0; }
@@ -108,3 +108,43 @@
 
 .jk-tasks { list-style: none; margin: 0 0 0.75rem; padding: 0; }
 .jk-tasks li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+
+/* Steps: what the judge does, in order */
+.jk-steps { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0.9rem 1.25rem; display: grid; gap: 0.5rem 1.5rem; background: #fff; border: 1px solid var(--border); border-radius: var(--R); }
+@media (min-width: 60rem) { .jk-steps { grid-template-columns: repeat(3, 1fr); } }
+.jk-steps li { display: flex; gap: 0.6rem; align-items: flex-start; }
+.jk-step { flex: none; display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--navy); color: #fff; font-weight: 700; font-size: 0.9rem; }
+.jk-stephead { display: flex; align-items: center; gap: 0.5rem; }
+.jk-member { display: block; }
+
+/* Read vs fill in: the entry is plain reading; the review is a tinted panel of answer boxes */
+.jk-form { background: #eaf1f8; border: 2px solid var(--blue); border-radius: var(--R); padding: 0 1rem 1.25rem; overflow: hidden; }
+.jk-form-head { background: var(--blue); color: #fff; margin: 0 -1rem; padding: 0.75rem 1rem; }
+.jk-form-head h2 { color: #fff; margin: 0; }
+.jk-form-head .jk-eyebrow { color: #cfe0f0; }
+.jk-form-head .jk-step { background: #fff; color: var(--blue); }
+.jk-form > .jk-fieldset, .jk-form > .jk-field, .jk-form > .jk-subcard, .jk-form > div:not(.jk-form-head):not(.jk-form-intro):not(.jk-submit):has(input, textarea, button) { background: #fff; border: 1px solid #b9cde0; border-radius: var(--r); padding: 0.9rem 1rem; }
+.jk-form > .jk-fieldset legend { float: left; width: 100%; margin-bottom: 0.25rem; }
+.jk-form > .jk-fieldset legend + * { clear: both; }
+.jk-form-intro p { margin: 0; }
+.jk-tasks-card { padding: 0.75rem 1.25rem; }
+.jk-tasks-card h2 { font-size: 1rem; margin: 0 0 0.25rem; }
+.jk-tasks-card .jk-tasks li { padding: 0.3rem 0; }
+.jk-tasks-card p { font-size: 0.85rem; margin: 0.4rem 0 0; }
+
+/* Progress and missing answers */
+.jk-progress { margin: 0 0 0.5rem; }
+ul.jk-todo { margin: 0.25rem 0 0.75rem; padding-left: 1.2rem; }
+ul.jk-todo li { padding: 0.1rem 0; }
+.jk-form > .jk-missing, .jk-subcard .jk-missing { border: 2px solid #a36b00 !important; background: #fff8e6 !important; border-radius: var(--r); }
+.jk-subcard .jk-fieldset.jk-missing { padding: 0.5rem; }
+.jk-missing > legend::after, .jk-missing > label::after { content: ' (needed)'; color: #7a5000; font-weight: 600; }
+.jk-submit .jk-callout { margin-bottom: 0.75rem; }
+.jk-fieldset.jk-missing > legend { float: left; width: 100%; margin-bottom: 0.4rem; }
+.jk-fieldset.jk-missing > legend + * { clear: both; }
+.jk-help { max-width: 72rem; margin: 0 auto; padding: 0 1rem 1.5rem; font-size: 0.85rem; color: var(--muted); }
+
+/* Wide screens: the entry stays in view while the review form scrolls; a long entry scrolls on its own */
+@media (min-width: 60rem) {
+  .jk-main > .jk-pack { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; overscroll-behavior: contain; padding-right: 0.25rem; }
+}

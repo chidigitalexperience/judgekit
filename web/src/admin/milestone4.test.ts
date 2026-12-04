@@ -66,12 +66,12 @@ describe('emails', () => {
     { submissionId: 'DX-002', appName: 'Beta App', url: 'https://judge.example/t/def' },
   ];
   it('task email lists each task with its link and the required notes', () => {
-    const { subject, body } = taskEmail('Ada Lovelace', tasks, { ...DEFAULT_SETTINGS, guideUrl: 'https://guide.example' });
+    const { subject, body } = taskEmail('Ada Lovelace', tasks, DEFAULT_SETTINGS);
     expect(subject).toMatch(/your judging tasks$/);
     expect(body).toMatch(/^Dear Ada,/);
     expect(body).toContain('- DX-001 Alpha App: https://judge.example/t/abc');
     expect(body).toContain('by 15 January 2027');
-    expect(body).toContain('https://guide.example');
+    expect(body).toMatch(/explains the criteria/);
     expect(body).toMatch(/conflict of interest/);
     expect(body).toMatch(/VPN/);
     expect(body).toMatch(/do not forward/);

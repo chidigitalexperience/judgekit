@@ -377,7 +377,6 @@ function Settings({ value }: { value: JudgingSettings }) {
     <div className="form-grid settings">
       {field('siteUrl', 'Task link address', 'Only new links use a change; links already made keep their address.')}
       {field('deadline', 'Review deadline, as written in emails')}
-      {field('guideUrl', "Judges' guide link")}
       {field('fromAddress', 'Send from')}
       {field('signature', 'Signature')}
       <div>
