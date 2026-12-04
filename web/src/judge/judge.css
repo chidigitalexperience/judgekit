@@ -157,3 +157,4 @@ ul.jk-todo li { padding: 0.1rem 0; }
 .jk-done-list { display: grid; grid-template-columns: 1fr auto; gap: 0.3rem 1rem; margin: 0; }
 .jk-done-list dt { color: var(--muted); }
 .jk-done-list dd { margin: 0; font-weight: 600; text-align: right; }
+.jk-next { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }

@@ -65,6 +65,7 @@ export const openTask = onCall(JUDGE_OPTS, async (req) => {
   const sub = (await db.doc(`submissions/${t.submissionId}`).get()).data() ?? {};
   const others = await db.collection('tasks').where('judgeId', '==', t.judgeId).get();
   const links = await Promise.all(others.docs.map((d) => db.doc(`taskLinks/${d.id}`).get()));
+  const names = await Promise.all(others.docs.map((d) => db.doc(`submissions/${d.get('submissionId')}`).get()));
   const judge = (await db.doc(`judges/${t.judgeId}`).get()).data() ?? {};
   const settings = (await db.doc('config/judging').get()).data() ?? {};
   const customToken = await getAuth().createCustomToken(t.judgeId, { judgeId: t.judgeId });
@@ -83,7 +84,7 @@ export const openTask = onCall(JUDGE_OPTS, async (req) => {
       .map((d) => ({
         taskId: d.id,
         submissionId: d.get('submissionId'),
-        appName: d.get('appName') ?? '',
+        appName: String(names[others.docs.indexOf(d)]?.get('app_name') ?? ''),
         state: d.get('state'),
         started: Boolean(d.get('conflictCheck')),
         url: links[others.docs.indexOf(d)]?.get('url') ?? null,

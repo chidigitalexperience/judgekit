@@ -96,7 +96,7 @@ export default function TaskPage() {
 
   return (
     <Shell judge={t.judgeName}>
-      <TaskBar index={index} count={t.tasks.length} deadline={t.deadline} canReport={mode === 'review'} onReport={openConflict} />
+      <TaskBar index={index} count={t.tasks.length} deadline={t.deadline} canReport={mode === 'review'} onReport={openConflict} next={nextOpen(t.tasks, t.taskId)} />
       {mode === 'gate' && <Gate t={t} onStart={async () => { await api('startTask', { taskId: t.taskId }); setMode('review'); }} onConflict={openConflict} />}
       {mode === 'conflict' && (
         <Conflict
@@ -109,12 +109,12 @@ export default function TaskPage() {
         />
       )}
       {mode === 'returned' && (
-        <main className="jk-narrow">
+        <main className="jk-narrow jk-stack">
           <section className="jk-card" role="status">
             <h1>Task sent back</h1>
             <p>Thank you. The chairs will reassign {t.gate.appName}, and you will not see it again.</p>
-            <NextTask tasks={t.tasks} current={t.taskId} />
           </section>
+          <NextTask tasks={t.tasks} current={t.taskId} />
         </main>
       )}
       {(mode === 'review' || mode === 'submitted') && (
@@ -135,7 +135,10 @@ export default function TaskPage() {
           <Pack submissionId={t.gate.submissionId} />
           <aside aria-labelledby="review-title" className="jk-aside">
             {mode === 'review' ? <ReviewForm taskId={t.taskId} onSubmitted={() => setMode('submitted')} /> : (
-              <Submitted taskId={t.taskId} next={<NextTask tasks={t.tasks} current={t.taskId} />} />
+              <>
+                <NextTask tasks={t.tasks} current={t.taskId} />
+                <Submitted taskId={t.taskId} />
+              </>
             )}
           </aside>
         </main>
@@ -167,13 +170,14 @@ function Shell({ children, judge }: { children: React.ReactNode; judge?: string 
 
 const SaveContext = { set: (_: string) => {} };
 
-function TaskBar({ index, count, deadline, canReport, onReport }: { index: number; count: number; deadline: string; canReport: boolean; onReport: () => void }) {
+function TaskBar({ index, count, deadline, canReport, onReport, next }: { index: number; count: number; deadline: string; canReport: boolean; onReport: () => void; next?: OtherTask }) {
   const [label, setLabel] = useState('Draft saves automatically');
   SaveContext.set = setLabel;
   return (
     <div className="jk-taskbar">
       <div className="jk-wrap jk-taskbar-in">
         {count > 0 && <span className="jk-strong">Task {index + 1} of {count}</span>}
+        {next && <a href={taskPath(next)}>Next task →</a>}
         <span>Reviews due {deadline}</span>
         {canReport && (
           <button type="button" className="jk-linkbtn jk-danger" onClick={onReport}>
@@ -723,7 +727,7 @@ function ReviewForm({ taskId, onSubmitted }: { taskId: string; onSubmitted: () =
 
 
 /** A submitted review, read-only, so a judge returning to the link can see what they sent. */
-function Submitted({ taskId, next }: { taskId: string; next: React.ReactNode }) {
+function Submitted({ taskId }: { taskId: string }) {
   const [r, setR] = useState<DocumentData | null>(null);
   useEffect(() => onSnapshot(doc(db, 'reviews', taskId), (d) => setR(d.data() ?? null), () => setR(null)), [taskId]);
   const at = r?.submittedAt?.toDate?.() as Date | undefined;
@@ -736,7 +740,6 @@ function Submitted({ taskId, next }: { taskId: string; next: React.ReactNode }) 
       </div>
       <div className="jk-done-body">
         <p>Thank you. To change anything, reply to the email your link came in.</p>
-        {next}
         {r && (
           <>
             <h3>Your scores</h3>
@@ -785,7 +788,28 @@ function Submitted({ taskId, next }: { taskId: string; next: React.ReactNode }) 
   );
 }
 
+/** The next open task after this one, in task order, wrapping round. */
+function nextOpen(tasks: OtherTask[], current: string): OtherTask | undefined {
+  const i = tasks.findIndex((x) => x.taskId === current);
+  const order = [...tasks.slice(i + 1), ...tasks.slice(0, Math.max(i, 0))];
+  return order.find((x) => x.taskId !== current && x.state === 'open' && x.url);
+}
+const taskPath = (x: OtherTask) => new URL(x.url!).pathname;
+
 function NextTask({ tasks, current }: { tasks: OtherTask[]; current: string }) {
-  const next = tasks.find((x) => x.taskId !== current && x.state === 'open' && x.url);
-  return next ? <a href={new URL(next.url!).pathname}>Go to your next task: {next.submissionId} · {next.appName}</a> : <p>You have no other open tasks.</p>;
+  const next = nextOpen(tasks, current);
+  const left = tasks.filter((x) => x.taskId !== current && x.state === 'open').length;
+  return next ? (
+    <p className="jk-next jk-card">
+      <a className="jk-btn jk-primary" href={taskPath(next)}>
+        Next task: {next.submissionId}
+        {next.appName ? ` ${next.appName}` : ''} →
+      </a>
+      <span className="jk-muted">
+        {left} task{left === 1 ? '' : 's'} still to do
+      </span>
+    </p>
+  ) : (
+    <p className="jk-next jk-card">You have no other open tasks.</p>
+  );
 }
