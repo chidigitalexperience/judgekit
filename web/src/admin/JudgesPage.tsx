@@ -5,7 +5,7 @@ import { DEFAULT_SETTINGS, taskEmail, type JudgingSettings, type TaskLine } from
 import { Mk, type Mark } from './marks';
 import { DEFAULT_MAX_LOAD, TAGS, TAG_LABEL, parseRoster, type JudgeInput } from './roster';
 import { useCollection, useDoc, type Row } from './useCollection';
-import { Copy } from './Copy';
+import { EmailCard } from './EmailCard';
 
 const who = () => auth.currentUser?.email ?? 'chair';
 
@@ -160,7 +160,6 @@ export default function JudgesPage() {
 
 /** One judge waiting for their task email: the draft, copy buttons and Mark sent. */
 function SendRow({ judge, unsent, open, lineOf, settings, onSent }: { onSent: () => void; judge: Row; unsent: Row[]; open: Row[]; lineOf: (t: Row) => TaskLine; settings: JudgingSettings }) {
-  const [show, setShow] = useState(false);
   // The email lists every open task, so a judge given more later gets the full set again.
   const draft = taskEmail(judge.name, open.map(lineOf), settings);
   const already = open.length - unsent.length;
@@ -174,37 +173,20 @@ function SendRow({ judge, unsent, open, lineOf, settings, onSent }: { onSent: ()
     onSent();
   }
   return (
-    <div className="send-card">
-      <div className="send-head">
-        <div>
-          <strong>{judge.name}</strong> <span className="small">{judge.email}</span>
-          <div className="small">
-            {unsent.length} new link{unsent.length === 1 ? '' : 's'}: {unsent.map((t) => t.submissionId).join(', ')}
-            {already > 0 && ` (the email also repeats ${already} already sent)`}
-          </div>
-        </div>
-        <div className="send-actions">
-          <button className="link" aria-expanded={show} onClick={() => setShow(!show)}>
-            {show ? 'Hide email' : 'Show email'}
-          </button>
-          <button className="primary" onClick={markSent}>
-            Mark sent
-          </button>
-        </div>
-      </div>
-      <div className="copy-row">
-        <Copy text={judge.email} label="Copy address" /> <Copy text={draft.subject} label="Copy subject" /> <Copy text={draft.body} label="Copy body" />
-        <span className="small">Send from {settings.fromAddress}</span>
-      </div>
-      {show && (
-        <div className="draft">
-          <p className="small">
-            <strong>Subject:</strong> {draft.subject}
-          </p>
-          <pre>{draft.body}</pre>
-        </div>
-      )}
-    </div>
+    <EmailCard
+      name={judge.name}
+      email={judge.email}
+      info={
+        <>
+          {unsent.length} new link{unsent.length === 1 ? '' : 's'}: {unsent.map((t) => t.submissionId).join(', ')}
+          {already > 0 && ` (the email also repeats ${already} already sent)`}
+        </>
+      }
+      draft={draft}
+      fromAddress={settings.fromAddress}
+      actionLabel="Mark sent"
+      onMark={markSent}
+    />
   );
 }
 

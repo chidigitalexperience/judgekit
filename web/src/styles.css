@@ -195,3 +195,10 @@ table.assign select { min-height: 32px; font: inherit; font-size: 0.85rem; }
 table.assign .acts button { padding: 0.1rem 0.5rem; font-size: 0.85rem; }
 table.assign select { width: 18rem; max-width: 100%; }
 table.assign .warn-line { flex-basis: 100%; display: flex; gap: 0.4rem; align-items: center; color: var(--warn); font-size: 0.85rem; }
+
+/* Tracking */
+.task-marks { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; }
+.task-mark { display: inline-flex; gap: 0.3rem; align-items: center; white-space: nowrap; }
+.task-mark .returned { text-decoration: line-through; color: var(--muted); }
+.close-judging { margin-top: 0.5rem; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-alt); }
+details > summary { cursor: pointer; margin: 0.75rem 0; }
