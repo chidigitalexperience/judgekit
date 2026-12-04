@@ -149,3 +149,30 @@ details.history > summary { cursor: pointer; font-size: 1.2rem; font-weight: 700
 .seg button.seg-concern[aria-pressed='true'] { background: var(--warn); border-color: var(--warn); }
 .seg button.seg-fail[aria-pressed='true'] { background: var(--error); border-color: var(--error); }
 .hurdle-panel .meta { font-size: 0.8rem; color: var(--muted); }
+
+/* Judges */
+.to-send { margin-bottom: 2rem; }
+.send-card { border: 1px solid var(--border); border-left: 4px solid var(--warn); border-radius: var(--radius); padding: 0.75rem 1rem; margin-bottom: 0.75rem; background: #fff; }
+.send-head { display: flex; gap: 1rem; justify-content: space-between; align-items: flex-start; }
+.send-actions { display: flex; gap: 0.5rem; align-items: center; }
+.copy-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.5rem; }
+.draft { margin-top: 0.75rem; }
+.draft pre { white-space: pre-wrap; font-family: inherit; font-size: 0.9rem; background: var(--bg-alt); padding: 0.75rem; border-radius: var(--radius); margin: 0; }
+tr.clickable { cursor: pointer; }
+.row-toggle { padding: 0; min-height: 0; font-size: inherit; text-align: left; border: none; background: none; font-weight: 600; text-decoration: underline; }
+td.over { color: var(--error); font-weight: 700; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.75rem 1rem; align-items: end; }
+.form-grid label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.9rem; }
+.form-grid label.inline { flex-direction: row; align-items: center; gap: 0.3rem; }
+.form-grid input, .form-grid select { min-height: 36px; font: inherit; }
+.form-grid fieldset { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 0.8rem; }
+.form-grid fieldset legend { font-size: 0.9rem; padding: 0; margin-bottom: 0.2rem; }
+.form-grid.settings { grid-template-columns: 1fr; max-width: 40rem; }
+.judge-panel section { padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
+.judge-panel section:first-child { padding-top: 0; }
+.judge-panel section.danger { border-bottom: none; }
+.judge-panel ul.lines { list-style: none; padding: 0; margin: 0 0 0.5rem; }
+.judge-panel ul.lines li { display: flex; gap: 0.5rem; align-items: center; padding: 0.15rem 0; }
+.add-judges textarea { width: 100%; max-width: 50rem; font: inherit; }
+details.history > *:not(summary) { margin-top: 0.75rem; }
+.sent-note { display: flex; gap: 0.5rem; align-items: center; margin: 0 0 0.5rem; }
