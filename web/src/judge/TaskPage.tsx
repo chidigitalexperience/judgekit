@@ -359,6 +359,58 @@ function Pack({ submissionId }: { submissionId: string }) {
       </div>
 
       <div className="jk-card">
+        <h2 className="jk-stephead">
+          <span className="jk-step">2</span> From the team
+        </h2>
+        {audience.length > 0 && (
+          <>
+            <h3>Who it is for</h3>
+            <div className="jk-chips">
+              {audience.map((s) => (
+                <span key={s} className="jk-chip">
+                  {s}
+                </span>
+              ))}
+            </div>
+          </>
+        )}
+        {p.description && (
+          <>
+            <h3>Full description</h3>
+            <p className="jk-pre">{p.description}</p>
+          </>
+        )}
+        <div className="jk-fields">
+          <div>
+            <h3>AI components</h3>
+            <p className="jk-pre">{p.ai_components || '—'}</p>
+          </div>
+          <div>
+            <h3>Accessibility features</h3>
+            <p className="jk-pre">{p.accessibility || '—'}</p>
+          </div>
+          <div>
+            <h3>Team</h3>
+            <p>
+              {(p.members ?? []).map((m: { name: string; affiliation: string | null }, i: number) => (
+                <span key={i} className="jk-member">
+                  {m.name}
+                  {m.affiliation ? ` — ${m.affiliation}` : ''}
+                </span>
+              ))}
+              {p.country && <span className="jk-muted">Based in {p.country}</span>}
+            </p>
+          </div>
+        </div>
+        {p.notes && (
+          <>
+            <h3>Anything else the judges should know</h3>
+            <p className="jk-pre">{p.notes}</p>
+          </>
+        )}
+      </div>
+
+      <div className="jk-card">
         <div className="jk-sechead">
           <h2 className="jk-stephead">
             <span className="jk-step">2</span> How the app works
@@ -402,58 +454,6 @@ function Pack({ submissionId }: { submissionId: string }) {
           </>
         ) : (
           <p className="jk-muted">The automated summary is not available for this entry.</p>
-        )}
-      </div>
-
-      <div className="jk-card">
-        <h2 className="jk-stephead">
-          <span className="jk-step">2</span> From the team
-        </h2>
-        {audience.length > 0 && (
-          <>
-            <h3>Who it is for</h3>
-            <div className="jk-chips">
-              {audience.map((s) => (
-                <span key={s} className="jk-chip">
-                  {s}
-                </span>
-              ))}
-            </div>
-          </>
-        )}
-        {p.description && (
-          <>
-            <h3>Full description</h3>
-            <p className="jk-pre">{p.description}</p>
-          </>
-        )}
-        <div className="jk-grid2">
-          <div>
-            <h3>AI components</h3>
-            <p className="jk-pre">{p.ai_components || '—'}</p>
-          </div>
-          <div>
-            <h3>Accessibility features</h3>
-            <p className="jk-pre">{p.accessibility || '—'}</p>
-          </div>
-          <div>
-            <h3>Team</h3>
-            <p>
-              {(p.members ?? []).map((m: { name: string; affiliation: string | null }, i: number) => (
-                <span key={i} className="jk-member">
-                  {m.name}
-                  {m.affiliation ? ` — ${m.affiliation}` : ''}
-                </span>
-              ))}
-              {p.country && <span className="jk-muted">Based in {p.country}</span>}
-            </p>
-          </div>
-        </div>
-        {p.notes && (
-          <>
-            <h3>Anything else the judges should know</h3>
-            <p className="jk-pre">{p.notes}</p>
-          </>
         )}
       </div>
 

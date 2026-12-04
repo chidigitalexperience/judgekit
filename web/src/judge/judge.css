@@ -81,8 +81,6 @@
 .jk-warn { background: #fdf3dc; border-left: 4px solid var(--yellow); }
 .jk-ok { background: #e8f1f8; border-left: 4px solid var(--blue); }
 .jk-quote { border-left: 4px solid var(--border); padding-left: 1rem; margin: 0.75rem 0; }
-.jk-grid2 { display: grid; gap: 0 1.5rem; }
-@media (min-width: 40rem) { .jk-grid2 { grid-template-columns: 1fr 1fr; } }
 
 .jk-tablewrap { overflow-x: auto; margin: 0.75rem 0; }
 .jk table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
@@ -117,6 +115,8 @@
 .jk-step { flex: none; display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--navy); color: #fff; font-weight: 700; font-size: 0.9rem; }
 .jk-stephead { display: flex; align-items: center; gap: 0.5rem; }
 .jk-member { display: block; }
+/* Team's extra answers, one under another (the entry column is too narrow for two). */
+.jk-fields > div + div { margin-top: 0.25rem; }
 
 /* Read vs fill in: the entry is plain reading; the review is a tinted panel of answer boxes */
 .jk-form { background: #eaf1f8; border: 2px solid var(--blue); border-radius: var(--R); padding: 0 1rem 1.25rem; overflow: hidden; }
