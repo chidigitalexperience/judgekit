@@ -37,7 +37,10 @@ import { parseArgs } from 'node:util';
 import { CLAUDE_CONFIG, DISABLED_SUFFIX, api as client, extract, neutralise, run, runId as makeRunId } from './lib.mjs';
 
 const HERE = new URL('.', import.meta.url).pathname;
+const isMain = import.meta.url === `file://${process.argv[1]}`;
+// Flags only when run directly; mcp.mjs and the tests import this file.
 const { values: args } = parseArgs({
+  args: isMain ? undefined : [],
   options: {
     ids: { type: 'string' },
     all: { type: 'boolean', default: false },
@@ -51,7 +54,7 @@ const { values: args } = parseArgs({
 let API;
 const RUN_ID = makeRunId('ai');
 const PROMPT = await readFile(join(HERE, 'prompt.md'), 'utf8');
-const SCHEMA = await readFile(join(HERE, 'schema.json'), 'utf8');
+export const SCHEMA = await readFile(join(HERE, 'schema.json'), 'utf8');
 
 /** Only what Claude Code needs to run and sign in. */
 function claudeEnv() {
@@ -100,14 +103,19 @@ export async function checkLocations(report, repo) {
   return report;
 }
 
-async function auditOne(item) {
-  const work = await mkdtemp(join(tmpdir(), 'jk-ai-'));
+/**
+ * Download, unpack and neutralise one queued entry into a new folder:
+ * <work>/repo (the code) and <work>/inputs (form answers, scanner results).
+ * Returns the folders and the prompt for this entry. Shared with mcp.mjs.
+ */
+export async function prepareEntry(api, item, prefix = 'jk-ai-') {
+  const work = await mkdtemp(join(tmpdir(), prefix));
   const repo = join(work, 'repo');
   const inputs = join(work, 'inputs');
   try {
     await mkdir(repo);
     await mkdir(join(inputs, 'scanners'), { recursive: true });
-    const { sha } = await API.archive(item.id, join(work, 'src.tar.gz'));
+    const { sha } = await api.archive(item.id, join(work, 'src.tar.gz'));
     if (sha && sha !== item.sha) throw new Error('pinned commit changed while queued; run again');
     await extract(join(work, 'src.tar.gz'), repo);
     await rm(join(work, 'src.tar.gz'));
@@ -122,7 +130,16 @@ async function auditOne(item) {
     if (changed.renamed.length || changed.symlinks.length) {
       prompt += `\n\nNote: before this audit, ${changed.renamed.length ? `these AI-assistant configuration files were renamed with the suffix ${DISABLED_SUFFIX} so they are read as data: ${changed.renamed.join(', ')}. ` : ''}${changed.symlinks.length ? `These symbolic links were replaced by text files naming their targets: ${changed.symlinks.join(', ')}.` : ''} Cite files by their original names.`;
     }
+    return { work, repo, inputs, prompt };
+  } catch (err) {
+    await rm(work, { recursive: true, force: true });
+    throw err;
+  }
+}
 
+async function auditOne(item) {
+  const { work, repo, prompt } = await prepareEntry(API, item);
+  try {
     const r = await run('claude', claudeArgs({ model: args.model, turns: args.turns, budget: args.budget, schema: SCHEMA }), {
       cwd: repo,
       env: claudeEnv(),
@@ -196,7 +213,7 @@ async function main() {
   console.log(`finished: ${Object.entries(tally).map(([k, c]) => `${c} ${k}`).join(', ') || 'nothing to do'} · about $${total.toFixed(2)} of usage`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain) {
   main().catch((err) => {
     console.error(err.message);
     process.exit(1);

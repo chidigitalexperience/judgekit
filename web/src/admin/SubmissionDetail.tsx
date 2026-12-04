@@ -448,7 +448,9 @@ function buildGroups(id: string, sub: DocumentData, audit: DocumentData | undefi
     status: jobMark(ai) === 'queued' ? 'queued' : aiItems.length ? worstOf(aiItems) : 'none',
     ran: fmtTime(ai?.ranAt),
     action: <QueueJob id={id} kind="ai" job={ai} />,
-    note: ai?.usage ? `${ai.usage.model ?? ''} · ${ai.usage.turns ?? '?'} turns · about $${Number(ai.usage.costUsd ?? 0).toFixed(2)}` : 'Runs on a chair’s machine with npm run audit.',
+    note: ai?.usage
+      ? [ai.usage.model, ai.usage.turns && `${ai.usage.turns} turns`, ai.usage.costUsd && `about $${Number(ai.usage.costUsd).toFixed(2)}`].filter(Boolean).join(' · ')
+      : 'Runs on a chair’s machine, in Claude desktop or with npm run audit.',
     items: aiItems,
   });
 

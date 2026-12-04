@@ -22,6 +22,7 @@ The build brief lives in the sibling folder `../judgekit-brief` (spec, rubric, d
 - `npm run test:intake-e2e`: intake checks, packs and re-runs against the emulators (local stand-in sites; `functions/.env.local` is emulator-only)
 - `npm run test:audit-e2e`: scanners, live-app check and AI pass (stand-in `claude`) against the emulators. Needs Docker with the licensee image built (`docker build -t judgekit-licensee:10.1.0 -f audit/docker/licensee.Dockerfile audit/docker`), or `SCAN_DOCKER=false` with the scanners on PATH; and `cd audit && npx playwright install chromium`
 - `npm run audit`: the AI pass, run by a chair. Secret in `audit/.env` (git-ignored; copy `audit/.env.example`). Never add `--allowedTools` to its Claude call: pre-allowing Read lets it read anywhere on the machine; with none pre-allowed, dontAsk confines reads to the repo and inputs folders
+- AI pass in Claude desktop: `audit/mcp.mjs`, a local MCP server (no install). Claude reads the entry only through its read-only tools and posts with `submit_audit`; the secret stays in the server. Setup in `audit/DESKTOP.md`. Tests: `audit/mcp.test.mjs` (part of `npm test`)
 - `npm run test:assign-e2e`: dry run, confirm (tasks + links), stale-pair re-check and cancel against the emulators
 - `npm run test:judge-e2e`: judge flow against the emulators: openTask (only lastOpenedAt changes), custom-token sign-in, start, autosave under the rules, submit (total hidden from the judge), chair reopen, return, closed judging
 - `cd functions && npm test`: intake, audit and assignment logic unit tests
