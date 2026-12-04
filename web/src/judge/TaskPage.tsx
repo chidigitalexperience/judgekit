@@ -141,7 +141,7 @@ export default function TaskPage() {
                 <span className="jk-step">2</span> <span><strong>Read</strong> how it works and what the team says.</span>
               </li>
               <li>
-                <span className="jk-step">3</span> <span><strong>Score it</strong> on the right, write comments for the team, and submit. Your draft saves as you go.</span>
+                <span className="jk-step">3</span> <span><strong>Score it</strong> on the right, write comments for the team, and submit.</span>
               </li>
             </ol>
           )}
@@ -191,13 +191,17 @@ function TaskBar({ index, count, deadline, canReport, onReport, next }: { index:
       <div className="jk-wrap jk-taskbar-in">
         {count > 0 && <span className="jk-strong">Task {index + 1} of {count}</span>}
         {next && <a href={taskPath(next)}>Next task →</a>}
-        <span>Reviews due {deadline}</span>
+        <span className="jk-muted">Reviews due {deadline}</span>
         {canReport && (
-          <button type="button" className="jk-linkbtn jk-danger" onClick={onReport}>
-            Report a conflict
-          </button>
+          <span className="jk-taskbar-end">
+            <span className="jk-muted" aria-live="polite">
+              {label}
+            </span>
+            <button type="button" className="jk-linkbtn jk-quiet-danger" onClick={onReport}>
+              Report a conflict
+            </button>
+          </span>
         )}
-        {canReport && <span className="jk-pill" aria-live="polite">{label}</span>}
       </div>
     </div>
   );
@@ -414,7 +418,7 @@ function Pack({ submissionId }: { submissionId: string }) {
       <div className="jk-card">
         <div className="jk-sechead">
           <h2 className="jk-stephead">
-            <span className="jk-step">2</span> How the app works
+            How the app works
           </h2>
           <span className="jk-muted">Automated summary of the code at the deadline</span>
         </div>
@@ -485,7 +489,7 @@ function Pack({ submissionId }: { submissionId: string }) {
       <div className="jk-card" aria-labelledby="data-title">
         <div className="jk-sechead">
           <h2 id="data-title" className="jk-stephead">
-            <span className="jk-step">2</span> Personal data: what it stores and shares
+            Personal data: what it stores and shares
           </h2>
           <span className="jk-muted">Team's declaration compared with the automated audit</span>
         </div>
