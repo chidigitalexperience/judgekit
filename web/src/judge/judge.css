@@ -142,7 +142,7 @@ ul.jk-todo li { padding: 0.1rem 0; }
 .jk-submit .jk-callout { margin-bottom: 0.75rem; }
 .jk-fieldset.jk-missing > legend { float: left; width: 100%; margin-bottom: 0.4rem; }
 .jk-fieldset.jk-missing > legend + * { clear: both; }
-.jk-help { max-width: 72rem; margin: 0 auto; padding: 0 1rem 1.5rem; font-size: 0.85rem; color: var(--muted); }
+.jk-help { padding: 0 0 1.5rem; font-size: 0.85rem; color: var(--muted); text-align: center; }
 
 /* Wide screens: the entry stays in view while the review form scrolls; a long entry scrolls on its own */
 @media (min-width: 60rem) {

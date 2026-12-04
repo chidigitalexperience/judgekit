@@ -145,9 +145,11 @@ export default function TaskPage() {
         </main>
       )}
       {t.contact && (
-        <p className="jk-help">
-          Page not loading in mainland China? Try a VPN, or email <a href={`mailto:${t.contact}`}>{t.contact}</a>.
-        </p>
+        <div className="jk-wrap">
+          <p className="jk-help">
+            Page not loading in mainland China? Try a VPN, or email <a href={`mailto:${t.contact}`}>{t.contact}</a>.
+          </p>
+        </div>
       )}
     </Shell>
   );
@@ -259,10 +261,10 @@ function Conflict({ appName, onCancel, onConfirm }: { appName: string; onCancel:
   return (
     <main className="jk-narrow">
       <section role="dialog" aria-labelledby="conflict-title" className="jk-card jk-stack jk-card-danger">
-        <h1 id="conflict-title">Send this task back?</h1>
-        <p>The chairs will reassign {appName} to another judge, and you will not be able to open this task again. If you have started a draft, it will be discarded. No explanation is needed.</p>
+        <h1 id="conflict-title">Report a conflict with this team?</h1>
+        <p>The chairs will reassign {appName} to another judge, and you will not be able to open this task again. If you have started a draft, it will be discarded.</p>
         <div className="jk-field">
-          <label htmlFor="conflict-note">Note for the chairs (optional)</label>
+          <label htmlFor="conflict-note">Note for the chairs (optional; no explanation needed)</label>
           <textarea id="conflict-note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
         <div className="jk-actions">
@@ -280,7 +282,7 @@ function Conflict({ appName, onCancel, onConfirm }: { appName: string; onCancel:
               }
             }}
           >
-            Send back to the chairs
+            Report conflict and send back
           </button>
           <button type="button" className="jk-btn" onClick={onCancel} disabled={busy}>
             Cancel

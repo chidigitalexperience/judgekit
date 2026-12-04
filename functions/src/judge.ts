@@ -50,10 +50,10 @@ const JUDGE_OPTS = { region: REGION, cors: true, maxInstances: 20 };
 export const openTask = onCall(JUDGE_OPTS, async (req) => {
   limit(req);
   const token = String(req.data?.token ?? '');
-  if (!TOKEN_RE.test(token)) throw new HttpsError('not-found', 'This link is not valid.');
+  if (!TOKEN_RE.test(token)) throw new HttpsError('not-found', 'Check that you opened the whole link from your email: some mail apps break long links. If it still does not open, reply to that email and the chairs will send a new one.');
   const db = getFirestore();
   const found = await db.collection('tasks').where('tokenHash', '==', tokenHash(token)).limit(1).get();
-  if (found.empty) throw new HttpsError('not-found', 'This link is no longer active. If you think this is a mistake, contact the chairs.');
+  if (found.empty) throw new HttpsError('not-found', 'This link is no longer active: it may have been replaced by a newer one. Reply to the email it came in and the chairs will check.');
   const task = found.docs[0];
   const t = task.data();
   if (await closed()) throw new HttpsError('failed-precondition', 'Judging has closed. Thank you for your reviews.');
