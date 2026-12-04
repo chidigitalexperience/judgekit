@@ -46,6 +46,30 @@ async function judgePatch(idToken, path, obj) {
 }
 const judgeGet = async (idToken, path) => (await fetch(`${FS}/${path}`, { headers: { authorization: `Bearer ${idToken}` } })).status;
 
+/** Intake checks fail on these test entries (no URLs). Wait until every trigger has finished, then mark the checks passed so assignment sees no failed checks. */
+async function passChecks(ids) {
+  for (const id of ids) {
+    // Watch the runs subcollection, not the submission: polling the submission contends with the checks' transactions in the emulator.
+    for (let i = 0; i < 120; i++) {
+      const r = await fetch(`${FS}/submissions/${id}/runs?pageSize=50`, { headers: owner });
+      const n = ((await r.json()).documents ?? []).length;
+      if (n >= 3) break;
+      await new Promise((res) => setTimeout(res, 1000));
+    }
+  }
+  const ok = { status: 'passed', detail: 'test' };
+  for (const id of ids) {
+    let r;
+    for (let i = 0; i < 10; i++) {
+      // The emulator may still hold a transaction lock on the document: retry.
+      r = await fetch(`${FS}/submissions/${id}?updateMask.fieldPaths=checks`, { method: 'PATCH', headers: owner, body: JSON.stringify({ fields: { checks: enc({ app: ok, icon: ok, video: ok }) } }) });
+      if (r.status !== 409) break;
+      await new Promise((res) => setTimeout(res, 500));
+    }
+    assert.equal(r.status, 200, await r.text());
+  }
+}
+
 const pass = { decision: 'pass' };
 const allPass = { open_source: pass, security: pass, data_protection: pass };
 await put('config/admins', { emails: ['chair@example.org'] });
@@ -54,6 +78,7 @@ for (const [id, name] of [['DX-201', 'Alpha App'], ['DX-202', 'Beta App']]) {
   await put(`submissions/${id}`, { app_name: name, members: [{ name: 'Pat', affiliation: 'Somewhere' }], country: 'UK', lead_email: 'lead@example.org', hurdles: allPass });
   await put(`packs/${id}`, { app_name: name });
 }
+await passChecks(['DX-201', 'DX-202']);
 await put('judges/j-1', { name: 'Jo Judge', email: 'jo@example.org', tags: ['technical'], institution: 'Elsewhere', conflicts: [], maxLoad: 3 });
 await put('judges/j-2', { name: 'Kim Judge', email: 'kim@example.org', tags: ['ux'], institution: 'Other', conflicts: [], maxLoad: 3 });
 

@@ -4,8 +4,9 @@
 //   confirmAssignment  { pairs }            re-checks every pair, then creates tasks
 //   cancelTask         { taskId, note? }    withdraws a task and its link
 //
-// A submission is eligible when it is not withdrawn and every hurdle decision
-// is "pass", or a chair recorded an override.
+// A submission is eligible when it is not withdrawn, has no failed check
+// (form, app, icon, video, snapshot) and every hurdle decision is "pass";
+// or a chair recorded an override.
 //
 // Data written:
 //   tasks/{taskId}       submissionId, judgeId, state, tokenHash, issuedAt, ...
@@ -23,10 +24,23 @@ import { plan, whyNot, type Judge, type Pair, type Sub, type Task } from './assi
 export const HURDLES = ['open_source', 'security', 'data_protection'] as const;
 export const DEFAULT_SITE = 'https://judge.chidigitalexperience.org';
 
+/** Failed checks block judging until fixed or overridden (decided 3 Dec). Same rule as web/src/admin/hurdles.ts. */
+export function blockers(s: FirebaseFirestore.DocumentData): string[] {
+  const out: string[] = [];
+  const form = s.intake?.form;
+  if (form?.status === 'failed') for (const i of form.issues ?? []) if (i.level === 'fail') out.push(String(i.message));
+  for (const [name, label] of [['app', 'App'], ['icon', 'Icon'], ['video', 'Video']] as const) {
+    const c = s.checks?.[name];
+    if (c?.status === 'failed') out.push(`${label}: ${c.detail ?? 'failed'}`);
+  }
+  if (s.snapshot?.status === 'failed') out.push(`Repository: ${String(s.snapshot.error ?? 'snapshot failed').split('\n')[0]}`);
+  return out;
+}
+
 export function eligible(s: FirebaseFirestore.DocumentData): boolean {
   if (s.withdrawn) return false;
   if (s.hurdles?.override?.note) return true;
-  return HURDLES.every((h) => s.hurdles?.[h]?.decision === 'pass');
+  return blockers(s).length === 0 && HURDLES.every((h) => s.hurdles?.[h]?.decision === 'pass');
 }
 
 export const newToken = () => randomBytes(16).toString('base64url'); // 128 bits

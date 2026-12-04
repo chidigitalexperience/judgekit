@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, reminderEmail, taskEmail } from './emails';
-import { eligible, suggest } from './hurdles';
+import { blockers, eligible, standing, suggest } from './hurdles';
 import { normaliseTags, parseRoster } from './roster';
 
 describe('hurdle suggestions', () => {
@@ -31,6 +31,17 @@ describe('eligibility', () => {
     expect(eligible({ hurdles: { override: { note: 'Fixed by email' } } })).toBe(true);
     expect(eligible({ hurdles: { override: { note: '' } } })).toBe(false);
     expect(eligible({ withdrawn: true, hurdles: { override: { note: 'x' } } })).toBe(false);
+    const all = { open_source: pass, security: pass, data_protection: pass };
+    const late = { hurdles: all, intake: { form: { status: 'failed', issues: [{ level: 'fail', message: 'Completed after the deadline' }, { level: 'flag', message: 'Tagline long' }] } } };
+    expect(blockers(late)).toEqual(['Completed after the deadline']);
+    expect(eligible(late)).toBe(false);
+    expect(standing(late)).toBe('blocked');
+    expect(standing({ ...late, hurdles: { open_source: pass } })).toBe('decide');
+    expect(eligible({ ...late, hurdles: { ...all, override: { note: 'Deadline extension agreed' } } })).toBe(true);
+    expect(blockers({ checks: { app: { status: 'failed', detail: 'Redirects to sign-in' }, icon: { status: 'warning' } }, snapshot: { status: 'failed', error: 'Not found\nmore' } })).toEqual(['App: Redirects to sign-in', 'Repository: Not found']);
+    expect(standing({ hurdles: { open_source: pass } })).toBe('decide');
+    expect(standing({ hurdles: all })).toBe('ready');
+    expect(standing({ hurdles: { ...all, security: { decision: 'concern' } } })).toBe('held');
   });
 });
 

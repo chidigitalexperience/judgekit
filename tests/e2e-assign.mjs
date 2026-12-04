@@ -34,6 +34,30 @@ async function googleToken(email) {
 const call = async (name, data, token) =>
   (await fetch(`${FN}/${name}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ data }) })).json();
 
+/** Intake checks fail on these test entries (no URLs). Wait until every trigger has finished, then mark the checks passed so assignment sees no failed checks. */
+async function passChecks(ids) {
+  for (const id of ids) {
+    // Watch the runs subcollection, not the submission: polling the submission contends with the checks' transactions in the emulator.
+    for (let i = 0; i < 120; i++) {
+      const r = await fetch(`${FS}/submissions/${id}/runs?pageSize=50`, { headers: owner });
+      const n = ((await r.json()).documents ?? []).length;
+      if (n >= 3) break;
+      await new Promise((res) => setTimeout(res, 1000));
+    }
+  }
+  const ok = { status: 'passed', detail: 'test' };
+  for (const id of ids) {
+    let r;
+    for (let i = 0; i < 10; i++) {
+      // The emulator may still hold a transaction lock on the document: retry.
+      r = await fetch(`${FS}/submissions/${id}?updateMask.fieldPaths=checks`, { method: 'PATCH', headers: owner, body: JSON.stringify({ fields: { checks: enc({ app: ok, icon: ok, video: ok }) } }) });
+      if (r.status !== 409) break;
+      await new Promise((res) => setTimeout(res, 500));
+    }
+    assert.equal(r.status, 200, await r.text());
+  }
+}
+
 const pass = { decision: 'pass' };
 const allPass = { open_source: pass, security: pass, data_protection: pass };
 
@@ -43,6 +67,8 @@ await put('submissions/DX-101', { app_name: 'Alpha App', members: [{ name: 'Pat'
 await put('submissions/DX-102', { app_name: 'Beta App', members: [{ name: 'Sam', affiliation: null }], hurdles: allPass, reviewTarget: 3 });
 await put('submissions/DX-103', { app_name: 'Gamma App', members: [], hurdles: { override: { note: 'Licence added after deadline; checked' } } });
 await put('submissions/DX-104', { app_name: 'Delta App', members: [], hurdles: { ...allPass, security: { decision: 'concern' } } });
+await put('submissions/DX-105', { app_name: 'Epsilon App', members: [], hurdles: allPass, snapshot: { status: 'failed', error: 'Repository not found' } });
+await passChecks(['DX-101', 'DX-102', 'DX-103', 'DX-104']);
 await put('judges/j-tech1', { name: 'Tess Tech', email: 'tess@example.org', tags: ['technical'], institution: 'University of Alpha', conflicts: [], maxLoad: 3 });
 await put('judges/j-tech2', { name: 'Theo Tech', email: 'theo@example.org', tags: ['technical'], institution: 'Elsewhere', conflicts: ['DX-103'], maxLoad: 3 });
 await put('judges/j-ux1', { name: 'Uma UX', email: 'uma@example.org', tags: ['ux'], institution: 'Design School', conflicts: [], maxLoad: 3 });
@@ -59,12 +85,13 @@ console.log('ok   assignment callables refuse non-chairs');
 // 2. Dry run.
 const dry = (await call('planAssignment', {}, chair)).result;
 assert.equal(dry.eligible, 3);
-assert.equal(dry.ineligible, 1);
+assert.equal(dry.ineligible, 2);
 const by = (id) => dry.proposals.filter((p) => p.submissionId === id).map((p) => p.judgeId).sort();
 assert.ok(!by('DX-101').includes('j-tech1'), 'same institution excluded');
 assert.ok(!by('DX-103').includes('j-tech2'), 'recorded conflict excluded');
 assert.equal(by('DX-102').length, 3, 'target 3');
 assert.ok(!dry.proposals.some((p) => p.submissionId === 'DX-104'), 'failed hurdle not assigned');
+assert.ok(!dry.proposals.some((p) => p.submissionId === 'DX-105'), 'failed check (snapshot) not assigned');
 assert.equal(by('DX-101').length, 2);
 assert.ok(by('DX-101').includes('j-tech2'), 'DX-101 gets the only technical judge it may have');
 assert.ok((await list('tasks')).length === 0, 'dry run creates nothing');

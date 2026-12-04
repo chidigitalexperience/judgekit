@@ -126,3 +126,26 @@ details.history > summary { cursor: pointer; font-size: 1.2rem; font-weight: 700
 .import-preview label.choice { display: inline-flex; gap: 0.4rem; align-items: baseline; }
 .import-preview .actions { margin: 1rem 0; }
 .import-preview details.history > ul.lines { margin-top: 1rem; }
+
+/* Hurdle review */
+.toolbar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
+.filters { display: flex; flex-wrap: wrap; gap: 0; }
+.filters button { border-radius: 0; margin-left: -1px; min-height: 36px; }
+.filters button:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.filters button:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.filters button[aria-pressed='true'], .seg button[aria-pressed='true'] { background: var(--navy); color: #fff; border-color: var(--navy); }
+.mark.decided.passed { background: var(--ok); color: #fff; }
+.mark.decided.warning { background: var(--warn); color: #fff; }
+.hurdle-panel section { padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
+.hurdle-panel section:first-child { padding-top: 0; }
+.hurdle-panel h3 .small { font-weight: normal; }
+.hurdle-panel .decide { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+.hurdle-panel .decide input { min-width: 18rem; min-height: 36px; }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; min-height: 36px; }
+.seg button:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.seg button:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.seg button.seg-pass[aria-pressed='true'] { background: var(--ok); border-color: var(--ok); }
+.seg button.seg-concern[aria-pressed='true'] { background: var(--warn); border-color: var(--warn); }
+.seg button.seg-fail[aria-pressed='true'] { background: var(--error); border-color: var(--error); }
+.hurdle-panel .meta { font-size: 0.8rem; color: var(--muted); }

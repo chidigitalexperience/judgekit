@@ -47,9 +47,33 @@ export function suggest(audit: DocumentData | undefined): Record<HurdleKey, Sugg
   return out;
 }
 
+/** Failed checks block judging until fixed or overridden (decided 3 Dec). Same rule as functions/src/assignment.ts. */
+export function blockers(s: DocumentData): string[] {
+  const out: string[] = [];
+  const form = s.intake?.form;
+  if (form?.status === 'failed') for (const i of form.issues ?? []) if (i.level === 'fail') out.push(String(i.message));
+  for (const [name, label] of [['app', 'App'], ['icon', 'Icon'], ['video', 'Video']] as const) {
+    const c = s.checks?.[name];
+    if (c?.status === 'failed') out.push(`${label}: ${c.detail ?? 'failed'}`);
+  }
+  if (s.snapshot?.status === 'failed') out.push(`Repository: ${String(s.snapshot.error ?? 'snapshot failed').split('\n')[0]}`);
+  return out;
+}
+
 /** Same rule as functions/src/assignment.ts. */
 export function eligible(s: DocumentData): boolean {
   if (s.withdrawn) return false;
   if (s.hurdles?.override?.note) return true;
-  return HURDLES.every((h) => s.hurdles?.[h.key]?.decision === 'pass');
+  return blockers(s).length === 0 && HURDLES.every((h) => s.hurdles?.[h.key]?.decision === 'pass');
+}
+
+export type HurdleStatus = 'ready' | 'overridden' | 'blocked' | 'held' | 'decide' | 'withdrawn';
+
+/** Where a submission stands in hurdle review: undecided hurdles first, then failed checks. */
+export function standing(s: DocumentData): HurdleStatus {
+  if (s.withdrawn) return 'withdrawn';
+  if (s.hurdles?.override?.note) return 'overridden';
+  if (!HURDLES.every((h) => s.hurdles?.[h.key]?.decision)) return 'decide';
+  if (blockers(s).length) return 'blocked';
+  return eligible(s) ? 'ready' : 'held';
 }
