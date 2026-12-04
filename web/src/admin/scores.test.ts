@@ -22,14 +22,32 @@ describe('normalisation', () => {
 describe('scoreRows', () => {
   const subs = [{ id: 'A', target: 2 }, { id: 'B', target: 2 }, { id: 'C', target: 2 }];
 
-  it('ranks by normalised score, raw on request, unreviewed last', () => {
-    // A harsh judge's top entry beats a kind judge's bottom one once normalised.
+  it('ranks by raw total, unreviewed last', () => {
     const rs = [r('A', 'harsh', 50), r('B', 'harsh', 30), r('B', 'kind', 70), r('A', 'kind', 72)];
     const rows = scoreRows(subs, rs, DEFAULT_SCORE_SETTINGS);
     expect(rows.map((x) => [x.submissionId, x.rank])).toEqual([['A', 1], ['B', 2], ['C', null]]);
     expect(rows[0].meanRaw).toBe(61);
     expect(rows[0].meanZ).toBe(1);
-    expect(scoreRows(subs, [r('A', 'j', 50), r('B', 'j', 50), r('A', 'k', 60), r('B', 'k', 90)], DEFAULT_SCORE_SETTINGS, true)[0].submissionId).toBe('B');
+    expect(rows[0].shift).toBe(0);
+  });
+
+  it('flags entries whose rank depends on which judges they drew', () => {
+    // E drew two harsh judges; once their habits are allowed for it moves from fifth to second.
+    const many = ['A', 'B', 'C', 'D', 'E', 'F'].map((id) => ({ id, target: 2 }));
+    const rs = [
+      r('A', 'k1', 80), r('A', 'k2', 80), r('B', 'k1', 78), r('B', 'k2', 78), r('C', 'k1', 76), r('C', 'k2', 76), r('D', 'k1', 74), r('D', 'k2', 74),
+      r('E', 'h1', 60), r('E', 'h2', 60), r('F', 'h1', 40), r('F', 'h2', 40),
+    ];
+    const rows = Object.fromEntries(scoreRows(many, rs, DEFAULT_SCORE_SETTINGS).map((x) => [x.submissionId, x]));
+    expect(rows.E.rank).toBe(5);
+    expect(rows.E.shift).toBe(3);
+    expect(rows.E.flags).toContain('judge_effect');
+    expect(rows.A.flags).not.toContain('judge_effect');
+  });
+
+  it('ranks only entries with all their reviews', () => {
+    const rows = scoreRows(subs, [r('A', 'j', 90), r('B', 'j', 50), r('B', 'k', 60)], DEFAULT_SCORE_SETTINGS);
+    expect(rows.map((x) => [x.submissionId, x.rank])).toEqual([['B', 1], ['A', null], ['C', null]]);
   });
 
   it('flags what needs discussion', () => {

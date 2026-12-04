@@ -12,11 +12,12 @@ export type ReviewIn = {
   awards?: string[];
 };
 
-export type ScoreSettings = { spreadThreshold: number; cutLine: number; cutBand: number };
-export const DEFAULT_SCORE_SETTINGS: ScoreSettings = { spreadThreshold: 20, cutLine: 60, cutBand: 5 };
+export type ScoreSettings = { spreadThreshold: number; cutLine: number; cutBand: number; rankShift: number };
+export const DEFAULT_SCORE_SETTINGS: ScoreSettings = { spreadThreshold: 20, cutLine: 60, cutBand: 5, rankShift: 3 };
 
-export type Flag = 'spread' | 'near_cut' | 'concern' | 'privacy_unlikely' | 'mixed' | 'missing_reviews' | 'single_review_judge';
+export type Flag = 'judge_effect' | 'spread' | 'near_cut' | 'concern' | 'privacy_unlikely' | 'mixed' | 'missing_reviews' | 'single_review_judge';
 export const FLAG_LABEL: Record<Flag, string> = {
+  judge_effect: 'Rank depends on which judges it drew',
   spread: 'Judges disagree',
   near_cut: 'Near the cut line',
   concern: 'Open source or security concern',
@@ -59,17 +60,21 @@ export type Row = {
   nominations: Record<string, number>;
   flags: Flag[];
   rank: number | null;
+  /** Places the entry would move up (positive) or down once each judge's habits are allowed for. */
+  shift: number | null;
 };
 
 const round1 = (x: number) => Math.round(x * 10) / 10;
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
 /**
- * One row per submission, ranked by mean normalised score (ties: mean raw),
- * or by mean raw total when byRaw is set. Unreviewed submissions come last,
- * unranked.
+ * One row per submission, ranked by mean raw total (ties: normalised). Only
+ * entries with all their reviews are ranked; the rest come last, unranked
+ * (partly reviewed before unreviewed). The normalised score is used only to
+ * flag entries whose rank moves by rankShift places or more once each judge's
+ * habits (harsh or generous) are allowed for.
  */
-export function scoreRows(subs: { id: string; target: number }[], reviews: ReviewIn[], s: ScoreSettings, byRaw = false): Row[] {
+export function scoreRows(subs: { id: string; target: number }[], reviews: ReviewIn[], s: ScoreSettings): Row[] {
   const stats = judgeStats(reviews);
   const rows: Row[] = subs.map((sub) => {
     const rs = reviews.filter((r) => r.submissionId === sub.id).map((r) => ({ ...r, z: round2(zScore(r, stats)) }));
@@ -91,18 +96,21 @@ export function scoreRows(subs: { id: string; target: number }[], reviews: Revie
     if (rs.some((r) => r.fixable === 'unlikely')) flags.push('privacy_unlikely');
     if (recommendations.accept && recommendations.decline) flags.push('mixed');
     if (rs.some((r) => (stats.get(r.judgeId)?.n ?? 0) < 2)) flags.push('single_review_judge');
-    return { submissionId: sub.id, reviews: rs, target: sub.target, meanRaw, meanZ, spread, recommendations, nominations, flags, rank: null };
+    return { submissionId: sub.id, reviews: rs, target: sub.target, meanRaw, meanZ, spread, recommendations, nominations, flags, rank: null, shift: null };
   });
-  const key = (r: Row) => (byRaw ? [r.meanRaw!, r.meanZ!] : [r.meanZ!, r.meanRaw!]);
-  const ranked = rows
-    .filter((r) => r.reviews.length)
-    .sort((a, b) => {
-      const [a1, a2] = key(a);
-      const [b1, b2] = key(b);
-      return b1 - a1 || b2 - a2 || a.submissionId.localeCompare(b.submissionId);
-    });
+  const by = (main: (r: Row) => number, tie: (r: Row) => number) => (a: Row, b: Row) =>
+    main(b) - main(a) || tie(b) - tie(a) || a.submissionId.localeCompare(b.submissionId);
+  const order = by((r) => r.meanRaw!, (r) => r.meanZ!);
+  const complete = (r: Row) => r.reviews.length >= r.target;
+  const ranked = rows.filter(complete).sort(order);
   ranked.forEach((r, i) => (r.rank = i + 1));
-  return [...ranked, ...rows.filter((r) => !r.reviews.length).sort((a, b) => a.submissionId.localeCompare(b.submissionId))];
+  [...ranked].sort(by((r) => r.meanZ!, (r) => r.meanRaw!)).forEach((r, i) => {
+    r.shift = r.rank! - (i + 1);
+    if (Math.abs(r.shift) >= s.rankShift) r.flags.unshift('judge_effect');
+  });
+  const partial = rows.filter((r) => !complete(r) && r.reviews.length).sort(order);
+  const none = rows.filter((r) => !r.reviews.length).sort((a, b) => a.submissionId.localeCompare(b.submissionId));
+  return [...ranked, ...partial, ...none];
 }
 
 // ---- Feedback export ----
