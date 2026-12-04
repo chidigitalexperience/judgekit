@@ -5,6 +5,7 @@ import { db } from '../firebase';
 import { AUDIT_JOBS, CHECKS, requestAudit, rerunChecks } from './callables';
 import { ExtLink, safeHref } from './ExtLink';
 import { MARK, Mk, type Mark } from './marks';
+import { AiPassHelp } from './AiPassHelp';
 
 type Row = { id: string } & DocumentData;
 
@@ -88,7 +89,7 @@ export default function SubmissionsPage() {
     setBulk('Queueing errored audit jobs…');
     try {
       const { data } = await requestAudit({ onlyErrored: true });
-      setBulk(`Queued ${data.queued} errored audit job${data.queued === 1 ? '' : 's'}. Scanner and live-app jobs need the scan workflow run; AI jobs the next npm run audit.`);
+      setBulk(`Queued ${data.queued} errored audit job${data.queued === 1 ? '' : 's'}. Scanner and live-app jobs need the scan workflow run; AI jobs the next AI pass (see How to run the AI pass).`);
     } catch (err) {
       setBulk(`Queueing failed: ${(err as Error).message}`);
     }
@@ -119,6 +120,7 @@ export default function SubmissionsPage() {
         <span>Hover a mark for the reason; click it for details and re-runs.</span>
       </p>
       {rows.length === 0 && <p className="muted">Nothing imported yet. Start with Import.</p>}
+      {rows.length > 0 && <AiPassHelp />}
       {rows.length > 0 && (
         <table className="grid">
           <thead>

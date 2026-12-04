@@ -222,3 +222,8 @@ ul.flag-list li.quiet { color: var(--muted); }
 .review-card table.criteria td { font-weight: 700; padding: 0.1rem 0; border: none; }
 .review-card p.comment { white-space: pre-wrap; margin-top: 0; }
 details.settings { margin-top: 2rem; }
+
+details.help { margin: 0.5rem 0 1rem; }
+details.help > summary { margin: 0.25rem 0; color: var(--navy); }
+details.help ol { margin: 0.5rem 0; padding-left: 1.25rem; }
+details.help li { margin: 0.25rem 0; }
