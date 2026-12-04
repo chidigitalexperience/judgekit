@@ -172,6 +172,17 @@ describe('checkIcon', () => {
   it('fails something that is not an image', async () => {
     expect((await checkIcon(url, REPO, fake([[url, res(200, '<html>', { type: 'text/html' })]]))).detail).toMatch(/not return an image/);
   });
+  it('returns the image to copy for judges, also when it is not square', async () => {
+    const r = await checkIcon(url, REPO, fake([[url, res(200, png(1024, 512))]]));
+    expect(r.copy?.type).toBe('png');
+    expect(r.copy?.body.length).toBeGreaterThan(0);
+  });
+  it('never copies an SVG', async () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><script>alert(1)</script></svg>';
+    const r = await checkIcon(url.replace('.png', '.svg'), REPO, fake([[url.replace('.png', '.svg'), res(200, svg, { type: 'image/svg+xml' })]]));
+    expect(r.data?.type).toBe('svg');
+    expect(r.copy).toBeUndefined();
+  });
   it('warns on an icon outside the repo without fetching it', async () => {
     const f = fake([]);
     expect((await checkIcon('https://imgur.com/x.png', REPO, f)).status).toBe('warning');

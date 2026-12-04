@@ -134,6 +134,14 @@ try {
   assert.equal(errOnly.result.ran, 0);
   console.log('ok   chair re-ran one check; "re-run all errored" found nothing errored');
 
+  // 5b. A missing pack (entry imported before the trigger existed) is rebuilt
+  // on the entry's next write, e.g. a re-run.
+  await fetch(`${FS}/packs/DX-010`, { method: 'DELETE', headers: owner });
+  await call('rerunChecks', { ids: ['DX-010'], checks: ['app'] }, chair);
+  const rebuilt = await waitFor('pack rebuilt', () => get('packs/DX-010'));
+  assert.equal(rebuilt.app_name, 'Alpha App');
+  console.log('ok   a missing pack is rebuilt on the next re-run');
+
   // 6. An errored check retries once on its own; a persistent error stays errored.
   await put('submissions/DX-010', { app_url: `${SITE}/flaky` }, ['app_url']);
   const flakyRun = await waitFor('flaky retry', async () => { const s = await get('submissions/DX-010'); return s.checks.app.status !== 'running' && s.checks.app.attempts === 2 ? s : null; });
@@ -145,6 +153,25 @@ try {
   const errRerun = await call('rerunChecks', { onlyErrored: true }, chair);
   assert.equal(errRerun.result.ran, 1);
   console.log('ok   errored check retried once (flaky → passed, down → errored); "re-run all errored" picks it up');
+
+  // 6b. Icons: judges' copy is served from our own domain; raster only.
+  const BUCKET = `${PROJECT}.appspot.com`;
+  const upload = async (name, type, bytes) => {
+    const r = await fetch(`http://127.0.0.1:9199/upload/storage/v1/b/${BUCKET}/o?uploadType=media&name=${encodeURIComponent(name)}`, { method: 'POST', headers: { 'content-type': type }, body: bytes });
+    assert.equal(r.status, 200, await r.text());
+  };
+  const pngBytes = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d4a0d90000000049454e44ae426082', 'hex');
+  await upload('icons/DX-010', 'image/png', pngBytes);
+  const ic = await fetch(`${FN}/icon/DX-010`);
+  assert.equal(ic.status, 200);
+  assert.equal(ic.headers.get('content-type'), 'image/png');
+  assert.match(ic.headers.get('content-security-policy') ?? '', /sandbox/);
+  assert.deepEqual(Buffer.from(await ic.arrayBuffer()), pngBytes);
+  await upload('icons/DX-012', 'image/svg+xml', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'));
+  assert.equal((await fetch(`${FN}/icon/DX-012`)).status, 404);
+  assert.equal((await fetch(`${FN}/icon/DX-999`)).status, 404);
+  assert.equal((await fetch(`${FN}/icon/..%2Fsnapshots`)).status, 404);
+  console.log('ok   icon copies served as images only (no SVG, nothing outside icons/)');
 
   // 7. Deleting a submission removes its pack.
   await fetch(`${FS}/submissions/DX-011`, { method: 'DELETE', headers: owner });

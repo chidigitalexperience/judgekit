@@ -13,12 +13,14 @@
 
 import { REGION } from './options.js';
 import { getFirestore, FieldValue, type DocumentData } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
+import { createHash } from 'node:crypto';
 import { logger } from 'firebase-functions';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/https';
 import { onDocumentWritten } from 'firebase-functions/firestore';
 import { randomUUID } from 'node:crypto';
 import { safeFetch } from './safeFetch.js';
-import { CHECK_NAMES, checkApp, checkIcon, checkVideo, withWarning, type CheckName, type CheckResult, type Fetcher } from './urlChecks.js';
+import { CHECK_NAMES, ICON_TYPES, checkApp, checkIcon, checkVideo, withWarning, type CheckName, type CheckResult, type Fetcher } from './urlChecks.js';
 
 /** Inputs each check depends on: a change to any of these re-runs it. */
 export const CHECK_INPUTS: Record<CheckName, string[]> = {
@@ -38,6 +40,7 @@ export const PACK_FIELDS = [
   'country',
   'app_name',
   'icon_url',
+  'icon_copy',
   'tagline',
   'one_liner',
   'description',
@@ -91,6 +94,17 @@ export async function runCheck(id: string, name: CheckName, trigger: string, get
     result = { status: 'errored', detail: `Check crashed: ${String(err)}` };
   }
 
+  // Icon: keep our own copy for judges (the team's host may be blocked in
+  // China). An errored run leaves the previous copy alone.
+  let iconCopy: { sha: string; type: string } | null | undefined;
+  if (name === 'icon' && result.status !== 'errored') {
+    try {
+      iconCopy = result.copy ? await saveIcon(id, result.copy.body, ICON_TYPES[result.copy.type]) : null;
+    } catch (err) {
+      logger.error(`icon copy ${id}: ${String(err)}`);
+    }
+  }
+
   const record = {
     status: result.status,
     detail: result.detail.slice(0, 500),
@@ -106,10 +120,21 @@ export async function runCheck(id: string, name: CheckName, trigger: string, get
     if (!cur.exists) return;
     tx.set(ref.collection('runs').doc(`check-${name}-${runId}`), { kind: 'check', name, ...record, at: FieldValue.serverTimestamp() });
     // Only overwrite if no newer run of this check has started since.
-    if (cur.get(`checks.${name}.runId`) === runId) tx.update(ref, { [`checks.${name}`]: record });
+    if (cur.get(`checks.${name}.runId`) === runId) {
+      tx.update(ref, { [`checks.${name}`]: record, ...(iconCopy !== undefined ? { icon_copy: iconCopy } : {}) });
+    }
   });
   logger.info(`check ${id}/${name}: ${result.status}${attempts > 1 ? ' (retried)' : ''}`);
   return record;
+}
+
+/** Where judges' copy of an entry's icon is kept (served by the icon function). */
+export const iconPath = (id: string) => `icons/${id}`;
+
+async function saveIcon(id: string, body: Buffer, contentType: string) {
+  const sha = createHash('sha256').update(body).digest('hex').slice(0, 16);
+  await getStorage().bucket().file(iconPath(id)).save(body, { contentType, resumable: false, metadata: { metadata: { sha } } });
+  return { sha, type: contentType };
 }
 
 export function packFrom(sub: DocumentData): Record<string, unknown> {
@@ -135,14 +160,18 @@ export const onSubmissionWritten = onDocumentWritten(
 
     if (!after) {
       await packRef.delete();
+      await getStorage().bucket().file(iconPath(id)).delete({ ignoreNotFound: true });
       await db.recursiveDelete(db.doc(`audits/${id}`));
       return;
     }
 
-    // Pack: write only when a judge-facing field actually changed (the
-    // check results written below also fire this trigger).
+    // Pack: write only when it differs from what judges currently see (the
+    // check results written below also fire this trigger). Comparing with the
+    // stored pack, not the previous submission, also repairs a pack that is
+    // missing or stale, e.g. for entries imported before this trigger existed.
     const pack = packFrom(after);
-    if (!before || !same(packFrom(before), pack)) {
+    const current = (await packRef.get()).data();
+    if (!current || !same(packFrom(current), pack)) {
       await packRef.set({ ...pack, id, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     }
 

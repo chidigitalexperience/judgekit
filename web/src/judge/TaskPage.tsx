@@ -21,7 +21,7 @@ type Opened = {
   judgeName: string;
   deadline: string;
   contact: string;
-  gate: { submissionId: string; appName: string; members: { name: string; affiliation: string | null }[]; country: string };
+  gate: { submissionId: string; appName: string; members: { name: string; affiliation: string | null }[]; country: string; icon: string | null };
   tasks: OtherTask[];
 };
 type Mode = 'loading' | 'error' | 'gate' | 'conflict' | 'returned' | 'review' | 'submitted';
@@ -47,6 +47,18 @@ const initials = (s: string) =>
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join('') || '?';
+
+/** The entry's icon, from our own copy (/icons/{id}); the app's initials if there is none or it fails to load. */
+function AppIcon({ id, name, sha, large }: { id: string; name: string; sha?: string | null; large?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const cls = `jk-icon${large ? ' jk-icon-lg' : ''}`;
+  if (sha && !failed) return <img className={`${cls} jk-icon-img`} src={`/icons/${encodeURIComponent(id)}?v=${encodeURIComponent(sha)}`} alt="" onError={() => setFailed(true)} />;
+  return (
+    <div aria-hidden="true" className={cls}>
+      {initials(name)}
+    </div>
+  );
+}
 
 export default function TaskPage() {
   const { token = '' } = useParams();
@@ -199,7 +211,7 @@ function Gate({ t, onStart, onConflict }: { t: Opened; onStart: () => Promise<vo
         <span className="jk-eyebrow">Before you start</span>
         <h1 id="gate-title">Do you have a conflict of interest with this team?</h1>
         <div className="jk-entry">
-          <div aria-hidden="true" className="jk-icon">{initials(t.gate.appName)}</div>
+          <AppIcon id={t.gate.submissionId} name={t.gate.appName} sha={t.gate.icon} />
           <div className="jk-entry-text">
             <span className="jk-strong">{t.gate.appName}</span>
             {t.gate.members.map((m, i) => (
@@ -320,7 +332,7 @@ function Pack({ submissionId }: { submissionId: string }) {
     <section aria-labelledby="pack-title" className="jk-pack">
       <div className="jk-card">
         <div className="jk-entry">
-          <div aria-hidden="true" className="jk-icon jk-icon-lg">{initials(p.app_name ?? '')}</div>
+          <AppIcon id={submissionId} name={p.app_name ?? ''} sha={p.icon_copy?.sha} large />
           <div className="jk-entry-text">
             <span className="jk-muted">{submissionId}</span>
             <h1 id="pack-title">{p.app_name}</h1>

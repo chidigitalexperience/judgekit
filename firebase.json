@@ -51,6 +51,13 @@
         }
       },
       {
+        "source": "/icons/*",
+        "function": {
+          "functionId": "icon",
+          "region": "europe-west2"
+        }
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

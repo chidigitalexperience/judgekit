@@ -78,7 +78,7 @@ export const openTask = onCall(JUDGE_OPTS, async (req) => {
     judgeName: judge.name ?? '',
     deadline: settings.deadline ?? '15 January 2027',
     contact: settings.fromAddress ?? 'app@chi2027.acm.org',
-    gate: { submissionId: t.submissionId, appName: sub.app_name ?? '', members: sub.members ?? [], country: sub.country ?? '', iconUrl: sub.icon_url ?? '' },
+    gate: { submissionId: t.submissionId, appName: sub.app_name ?? '', members: sub.members ?? [], country: sub.country ?? '', icon: sub.icon_copy?.sha ?? null },
     tasks: others.docs
       .filter((d) => d.get('state') !== 'cancelled')
       .map((d) => ({

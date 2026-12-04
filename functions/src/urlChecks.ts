@@ -16,7 +16,14 @@ export type CheckResult = {
   /** Something a chair should look at by hand, even if the check passed. */
   manual?: string;
   data?: Record<string, string | number | boolean>;
+  /** Icon check only: the image itself, to copy for judges (never stored on the record). */
+  copy?: { body: Buffer; type: IconType };
 };
+
+/** Raster formats we copy and serve to judges. SVG is never served (it can carry script). */
+export const ICON_TYPES = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' } as const;
+export type IconType = keyof typeof ICON_TYPES;
+const isIconType = (t: string): t is IconType => t in ICON_TYPES;
 
 export type Fetcher = (url: string, opts?: Options) => Promise<FetchResult>;
 
@@ -161,12 +168,13 @@ async function iconResult(iconUrl: string, repoUrl: string, get: Fetcher): Promi
   }
   const { width = 0, height = 0, type = '?' } = dims;
   const data = { width, height, type };
+  const copy = isIconType(type) && width > 0 && height > 0 ? { body: r.body, type } : undefined;
   if (type === 'svg') {
     return { status: 'passed', detail: 'Icon is an SVG (scalable)', data, manual: 'SVG icon: check it renders square' };
   }
-  if (width !== height) return { status: 'failed', detail: `Icon is not square (${width}×${height} ${type})`, data };
-  if (width < MIN_ICON_PX) return { status: 'failed', detail: `Icon is ${width}×${height}, under ${MIN_ICON_PX} px`, data };
-  return { status: 'passed', detail: `Icon is ${width}×${height} ${type}`, data };
+  if (width !== height) return { status: 'failed', detail: `Icon is not square (${width}×${height} ${type})`, data, copy };
+  if (width < MIN_ICON_PX) return { status: 'failed', detail: `Icon is ${width}×${height}, under ${MIN_ICON_PX} px`, data, copy };
+  return { status: 'passed', detail: `Icon is ${width}×${height} ${type}`, data, copy };
 }
 
 // ---------------------------------------------------------------- video
