@@ -8,7 +8,8 @@
     "ai_components",
     "worth_checking",
     "injection_attempts",
-    "programme_data"
+    "programme_data",
+    "planned_beyond_prototype"
   ],
   "properties": {
     "how_it_works": {
@@ -230,6 +231,64 @@
               "items": {
                 "$ref": "#/$defs/loc"
               }
+            }
+          }
+        }
+      }
+    },
+    "planned_beyond_prototype": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "change",
+          "source",
+          "data_added",
+          "kept_where",
+          "shared_with",
+          "covered_by_statement",
+          "evidence"
+        ],
+        "properties": {
+          "change": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "data_added": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kept_where": {
+            "enum": [
+              "device",
+              "team_server",
+              "third_party",
+              "unclear",
+              "none"
+            ]
+          },
+          "shared_with": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "covered_by_statement": {
+            "enum": [
+              "yes",
+              "partly",
+              "no",
+              "not_applicable"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/loc"
             }
           }
         }

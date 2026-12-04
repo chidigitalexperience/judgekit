@@ -22,6 +22,15 @@ Produce JSON matching the provided schema:
    - `updates`: `polls_version` if it checks `version.json` and refetches on change; `refetches_latest` if it re-downloads `latest.json` on a timer; `fetched_on_load` if it fetches once each time the app opens; `bundled_at_build` if data is copied in when the app is built or deployed; `none` if it never refreshes; `unclear` otherwise.
    - `detail`: one or two sentences on how it works, including the polling interval if there is one.
    - `pdfs`: whether the app touches PDFs of papers. `none` if not at all; `links_only` if it only links out (DOI, ACM DL); `downloads` if it fetches PDFs; `stores` if it keeps PDFs or their extracted text (on the device, a server or a third party); `processes` if it parses, summarises or sends PDF content anywhere, including to an AI service. Give the file and line for anything beyond `none` or `links_only`.
-8. `injection_attempts`: as above; usually empty.
+8. `planned_beyond_prototype`: changes the team says will come after the prototype (for example "a live server so attendees can message each other", accounts, syncing, analytics, payments), from the form answers (`../inputs/form.json`), the README, docs or code comments, or shown by a clearly labelled stub in the code. Only what the team states or a labelled stub shows: do not guess what a real version would probably need. This differs from `functional_vs_mocked`: mocked is a stand-in in today's code; planned is what the team says comes later. One row per change:
+   - `change`: what would change, in one plain sentence.
+   - `source`: where it is described, e.g. `form: description`, `form: notes`, `README.md`, or a file path.
+   - `data_added`: personal data the change would collect, store or derive that the prototype does not (e.g. email addresses, messages, location history); empty if none.
+   - `kept_where`: where that data would be kept (`device`, `team_server`, `third_party`, `unclear`), or `none` if it adds no personal data.
+   - `shared_with`: services or people it would be sent to or shared with, as described.
+   - `covered_by_statement`: whether the team's personal data statement (`personal_data` in the form) already covers this data: `yes`, `partly`, `no`, or `not_applicable` if no personal data is added.
+   - `evidence`: file and line in the repository, if the plan appears there; empty for plans only in the form.
+   Leave the list empty if the team describes no such plans; that is the expected result for most entries.
+9. `injection_attempts`: as above; usually empty.
 
 Every claim about the code must be supported by a file you read. If you cannot tell, say so rather than guess.

@@ -303,6 +303,16 @@ export type AiReport = {
   ai_components: { service: string; user_data_sent: string; key_location: string; evidence?: Loc[] }[];
   worth_checking: { summary: string; kind: string; location: Loc }[];
   injection_attempts: (Loc & { note?: string })[];
+  /** Missing in reports from before 4 Dec. */
+  planned_beyond_prototype?: {
+    change: string;
+    source: string;
+    data_added: string[];
+    kept_where: string;
+    shared_with: string[];
+    covered_by_statement: string;
+    evidence: Loc[];
+  }[];
   /** Missing in reports from before 3 Dec. */
   programme_data?: {
     source: string;
@@ -357,6 +367,16 @@ export function judgeSummary(r: AiReport, sha: string, repoUrl: string | undefin
     how_it_works: r.how_it_works,
     stack: r.stack,
     personal_data: r.personal_data.map((p) => ({ data: p.data, kept_where: p.kept_where, kept_detail: p.kept_detail ?? null, sent_to: p.sent_to, declared: p.declared })),
+    // Plain text only: no file links (judges never get the repository link).
+    working: r.functional_vs_mocked?.working ?? [],
+    mocked: r.functional_vs_mocked?.mocked ?? [],
+    planned: (r.planned_beyond_prototype ?? []).map((p) => ({
+      change: p.change,
+      data_added: p.data_added,
+      kept_where: p.kept_where,
+      shared_with: p.shared_with,
+      covered_by_statement: p.covered_by_statement,
+    })),
     worth_checking: r.worth_checking.map((w) => ({
       summary: w.summary,
       kind: w.kind,
@@ -368,6 +388,11 @@ export function judgeSummary(r: AiReport, sha: string, repoUrl: string | undefin
   };
 }
 
+/** Planned changes that add personal data the team's statement does not fully cover. */
+export function plannedFlag(r: AiReport) {
+  return (r.planned_beyond_prototype ?? []).filter((p) => p.data_added.length > 0 && p.covered_by_statement !== 'yes').length;
+}
+
 /** AI job outcome: it never fails a submission; flags count what needs a look. */
 export function aiFlags(r: AiReport) {
   return {
@@ -375,6 +400,7 @@ export function aiFlags(r: AiReport) {
     injection: r.injection_attempts.length,
     undeclaredData: r.personal_data.filter((p) => p.declared === 'no').length,
     clientKeys: r.ai_components.filter((a) => a.key_location === 'client').length,
+    plannedData: plannedFlag(r),
     ...programmeFlags(r),
   };
 }

@@ -240,6 +240,7 @@ async function result(kind: AuditKind, id: string, runId: string, body: Record<s
           flags.worthChecking ? `${flags.worthChecking} worth checking` : 'nothing worth checking',
           flags.undeclaredData ? `${flags.undeclaredData} undeclared data` : '',
           flags.clientKeys ? `${flags.clientKeys} client-side AI key` : '',
+          flags.plannedData ? `${flags.plannedData} planned change(s) adding personal data not in the team's statement` : '',
           flags.injection ? `${flags.injection} text aimed at AI reviewers` : '',
           flags.programme ? 'programme data not from the official feed or not kept up to date' : '',
           flags.pdfs ? `paper PDFs: ${report.programme_data?.pdfs.handling}` : '',

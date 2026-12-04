@@ -7,6 +7,7 @@ import { Artifact, Where, type Loc } from './auditParts';
 import { ExtLink, safeHref } from './ExtLink';
 import { MARK, Mk, type Mark } from './marks';
 import { AiPassHelp } from './AiPassHelp';
+import { plannedRows } from './planned';
 
 /** The repository as it was at the pinned commit (GitHub, GitLab, Codeberg). */
 function pinnedTreeUrl(repoUrl: string | undefined, sha: string): string | null {
@@ -442,6 +443,22 @@ function buildGroups(id: string, sub: DocumentData, audit: DocumentData | undefi
         evidence: ev(pd.pdfs?.evidence),
       });
     }
+    for (const row of plannedRows(r.planned_beyond_prototype))
+      aiItems.push({
+        mark: row.mark,
+        check: row.check,
+        result: row.result,
+        evidence: (
+          <>
+            {row.source && <div className="small">Source: {row.source}</div>}
+            {row.evidence.slice(0, 3).map((e, k) => (
+              <div key={k}>
+                <Where loc={e} repo={repo} sha={ai.sha} />
+              </div>
+            ))}
+          </>
+        ),
+      });
   }
   groups.push({
     key: 'ai',

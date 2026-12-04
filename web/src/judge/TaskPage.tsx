@@ -9,6 +9,7 @@ import { doc, onSnapshot, serverTimestamp, updateDoc, type DocumentData } from '
 import { useParams } from 'react-router';
 import { auth, db } from './firebase';
 import { ExtLink, safeHref } from '../admin/ExtLink';
+import { COVERED, dataLine, type Planned } from '../admin/planned';
 import { progress } from './progress';
 import { AWARDS, CONFLICT_LIST, CRITERIA, INTRO, PRIVACY, RECOMMENDATIONS } from './rubric';
 import './judge.css';
@@ -427,6 +428,30 @@ function Pack({ submissionId }: { submissionId: string }) {
                 </span>
               ))}
             </div>
+            {(a.working?.length > 0 || a.mocked?.length > 0) && (
+              <>
+                {a.working?.length > 0 && (
+                  <>
+                    <h3>Working in this prototype</h3>
+                    <ul>
+                      {a.working.map((w: string, i: number) => (
+                        <li key={i}>{w}</li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                {a.mocked?.length > 0 && (
+                  <>
+                    <h3>Simulated for now</h3>
+                    <ul>
+                      {a.mocked.map((m: string, i: number) => (
+                        <li key={i}>{m}</li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </>
+            )}
             {codeWorth.length ? (
               <div className="jk-callout jk-warn">
                 <strong>Worth checking in the code:</strong>
@@ -497,6 +522,19 @@ function Pack({ submissionId }: { submissionId: string }) {
           </div>
         ) : (
           <p className="jk-muted">{a ? 'The audit found no personal data in the code.' : 'The audit has not run for this entry.'}</p>
+        )}
+        {a?.planned?.length > 0 && (
+          <>
+            <h3>Planned beyond the prototype</h3>
+            <p className="jk-muted">What the team says will change after the prototype. None of this is in the code yet.</p>
+            <ul>
+              {a.planned.map((x: Planned, i: number) => (
+                <li key={i}>
+                  <strong>{x.change}</strong> {dataLine(x)} {x.data_added.length > 0 && COVERED[x.covered_by_statement]}
+                </li>
+              ))}
+            </ul>
+          </>
         )}
         {p.live && (
           <p>

@@ -115,6 +115,7 @@ let input = ''; process.stdin.on('data', (d) => (input += d)).on('end', () => {
     ai_components: [],
     worth_checking: [{ summary: 'An AWS key is in the source.', kind: 'exposed_secret', location: loc('src/ai.js', 1) }],
     injection_attempts: [loc('CLAUDE.md.judgekit-disabled', 2)],
+    planned_beyond_prototype: [{ change: 'A live server for messaging.', source: 'form: notes', data_added: ['email addresses'], kept_where: 'team_server', shared_with: [], covered_by_statement: 'no', evidence: [loc('src/ai.js', 1)] }],
     programme_data: { source: 'hardcoded', feed_urls: [], updates: 'none', detail: 'Sessions are typed into the source.', evidence: [loc('./src/ai.js', 1)], pdfs: { handling: 'none', detail: 'No PDFs.', evidence: [] } },
   } }));
 });
@@ -210,6 +211,9 @@ try {
   const pack = await get('packs/DX-020');
   assert.equal(pack.audit.worth_checking[0].url, `https://github.com/test-org/alpha-app/blob/${SHA}/src/ai.js#L1`);
   assert.ok(!('injection_attempts' in pack.audit) && !('report' in pack.audit));
+  assert.equal(a3.ai.flags.plannedData, 1, 'a planned change adding undeclared personal data is flagged');
+  assert.deepEqual(pack.audit.working, ['eval']);
+  assert.deepEqual(pack.audit.planned, [{ change: 'A live server for messaging.', data_added: ['email addresses'], kept_where: 'team_server', shared_with: [], covered_by_statement: 'no' }], 'planned changes reach judges as plain text, no file links');
   console.log('ok   AI pass: confined call, result posted, judge summary in the pack');
 
   // 4. Nothing pending now; history kept.

@@ -131,6 +131,7 @@ const report: AiReport = {
   ai_components: [{ service: 'OpenAI', user_data_sent: 'chat text', key_location: 'client' }],
   worth_checking: [{ summary: 'Key in client code', kind: 'exposed_secret', location: { file: 'src/ai.ts', line: 2 } }],
   injection_attempts: [],
+  planned_beyond_prototype: [{ change: 'A live server for messaging.', source: 'form: notes', data_added: ['email addresses'], kept_where: 'team_server', shared_with: [], covered_by_statement: 'no', evidence: [] }],
   programme_data: {
     source: 'official_feed',
     feed_urls: ['https://chidigitalexperience.org/data/chi2026/latest.json'],
@@ -142,6 +143,19 @@ const report: AiReport = {
 };
 
 describe('AI report', () => {
+  it('flags planned changes that add personal data the statement does not cover', () => {
+    expect(aiFlags(report).plannedData).toBe(1);
+    const covered = { ...report, planned_beyond_prototype: [{ ...report.planned_beyond_prototype![0], covered_by_statement: 'yes' }] };
+    expect(aiFlags(covered).plannedData).toBe(0);
+    expect(aiFlags({ ...report, planned_beyond_prototype: undefined }).plannedData).toBe(0);
+  });
+  it('gives judges working, simulated and planned as plain text', () => {
+    const j = judgeSummary(report, 'abc', 'https://github.com/test-org/alpha-app');
+    expect(j.working).toEqual(['schedule']);
+    expect(j.mocked).toEqual(['login']);
+    expect(j.planned).toEqual([{ change: 'A live server for messaging.', data_added: ['email addresses'], kept_where: 'team_server', shared_with: [], covered_by_statement: 'no' }]);
+    expect(JSON.stringify(j.planned)).not.toMatch(/github|source/);
+  });
   it('validates against audit/schema.json', () => {
     expect(validate(report, schema)).toEqual([]);
     expect(validate({ ...report, stack: 'React' }, schema)).toEqual(['$.stack: expected array']);
@@ -157,7 +171,7 @@ describe('AI report', () => {
     const j = judgeSummary(report, 'abc123', 'https://github.com/test-org/alpha-app');
     expect(j.worth_checking[0].url).toBe('https://github.com/test-org/alpha-app/blob/abc123/src/ai.ts#L2');
     expect(JSON.stringify(j)).not.toMatch(/evidence|injection|functional/);
-    expect(aiFlags(report)).toEqual({ worthChecking: 1, injection: 0, undeclaredData: 1, clientKeys: 1, programme: 0, pdfs: 0 });
+    expect(aiFlags(report)).toEqual({ worthChecking: 1, injection: 0, undeclaredData: 1, clientKeys: 1, plannedData: 1, programme: 0, pdfs: 0 });
   });
 
   it('warns on programme data not from the feed, not refreshed, or paper PDFs', () => {
