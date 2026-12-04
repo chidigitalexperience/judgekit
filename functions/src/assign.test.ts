@@ -65,7 +65,9 @@ describe('plan', () => {
 
   it('reports what blocked an unfilled submission', () => {
     const r = plan([S('DX-001')], [J('a', ['technical'], { institution: 'Team Uni' }), J('b', ['ux'], { maxLoad: 0 })], []);
-    expect(r.unfilled).toEqual([{ submissionId: 'DX-001', missing: 2, why: '1 same institution, 1 at maximum load' }]);
+    expect(r.unfilled).toMatchObject([{ submissionId: 'DX-001', missing: 2, why: '1 same institution, 1 at maximum load' }]);
+    expect(r.unfilled[0].ruledOut.map((x) => x.why)).toEqual(expect.arrayContaining(['at maximum load']));
+    expect(r.unfilled[0].ruledOut).toHaveLength(2);
   });
 
   it('refuses a pin against a recorded conflict', () => {

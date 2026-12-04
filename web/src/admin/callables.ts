@@ -32,7 +32,7 @@ export const auditArtifact = httpsCallable<{ path: string }, { contentType: stri
 export type Pair = { submissionId: string; judgeId: string };
 export type PlanResult = {
   proposals: (Pair & { pinned?: boolean; warnings?: string[] })[];
-  unfilled: { submissionId: string; missing: number; why: string }[];
+  unfilled: { submissionId: string; missing: number; why: string; ruledOut?: { judgeId: string; why: string }[] }[];
   pinErrors: (Pair & { why: string })[];
   noMix: string[];
   load: Record<string, number>;

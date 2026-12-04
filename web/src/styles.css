@@ -176,3 +176,22 @@ td.over { color: var(--error); font-weight: 700; }
 .add-judges textarea { width: 100%; max-width: 50rem; font: inherit; }
 details.history > *:not(summary) { margin-top: 0.75rem; }
 .sent-note { display: flex; gap: 0.5rem; align-items: center; margin: 0 0 0.5rem; }
+
+/* Assignment */
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+table.assign td { vertical-align: top; }
+table.assign ul.judges { list-style: none; margin: 0 0 0.4rem; padding: 0; }
+table.assign ul.judges li { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; padding: 0.2rem 0; }
+table.assign ul.judges li.returned .who { text-decoration: line-through; color: var(--muted); }
+table.assign ul.judges li.proposed { background: #eef4fb; border-radius: var(--radius); padding: 0.2rem 0.4rem; }
+table.assign .acts { display: inline-flex; gap: 0.25rem; margin-left: auto; }
+table.assign .acts button { min-height: 28px; }
+table.assign .acts button[aria-pressed='true'] { background: var(--navy); color: #fff; }
+table.assign select { min-height: 32px; font: inherit; font-size: 0.85rem; }
+.new-tag { font-size: 0.75rem; font-weight: 700; color: #fff; background: var(--blue); border-radius: 3px; padding: 0 0.35rem; }
+.status-line { display: flex; gap: 0.4rem; align-items: center; white-space: nowrap; }
+.plan-bar { position: sticky; bottom: 0; display: flex; gap: 0.75rem; align-items: center; justify-content: flex-end; padding: 0.75rem 1rem; margin-top: 1rem; background: #fff; border-top: 2px solid var(--navy); box-shadow: 0 -2px 6px rgba(0,0,0,0.06); }
+.plan-bar span { margin-right: auto; }
+table.assign .acts button { padding: 0.1rem 0.5rem; font-size: 0.85rem; }
+table.assign select { width: 18rem; max-width: 100%; }
+table.assign .warn-line { flex-basis: 100%; display: flex; gap: 0.4rem; align-items: center; color: var(--warn); font-size: 0.85rem; }

@@ -130,14 +130,17 @@ export function plan(subs: Sub[], judges: Judge[], tasks: Task[], pins: Pair[] =
 
   const unfilled = short().map((s) => {
     const reasons = new Map<string, number>();
+    const ruledOut: { judgeId: string; why: string }[] = [];
     for (const j of judges) {
       const why = whyNot(j, s, ctx);
+      if (why && why !== 'judge is inactive' && why !== 'already assigned') ruledOut.push({ judgeId: j.id, why });
       if (why) reasons.set(why.startsWith('same institution') ? 'same institution' : why, (reasons.get(why.startsWith('same institution') ? 'same institution' : why) ?? 0) + 1);
     }
     return {
       submissionId: s.id,
       missing: s.target - assigned.get(s.id)!.length,
       why: [...reasons].map(([r, n]) => `${n} ${r}`).join(', ') || 'no judges',
+      ruledOut,
     };
   });
   const mix = subs
