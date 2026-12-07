@@ -134,6 +134,8 @@ export default function SubmissionDetail() {
         </tbody>
       </table>
 
+      <FormAnswers sub={sub} />
+
       <AiSummary sub={sub} audit={audit} />
 
       <details className="history">
@@ -203,8 +205,16 @@ function buildGroups(id: string, sub: DocumentData, audit: DocumentData | undefi
   const form = sub.intake?.form;
   const formItems: Item[] = ((form?.issues ?? []) as { level: string; message: string; field: string }[]).map((i) => ({
     mark: i.level === 'fail' ? 'failed' : 'warning',
-    check: i.field === 'coi_declared' ? 'Conflict of interest' : 'Form answer',
-    result: i.message,
+    check: i.field === 'coi_declared' ? 'Conflict of interest' : i.field === 'completed' && i.level === 'flag' ? 'Late entry' : 'Form answer',
+    result:
+      i.field === 'coi_declared' ? (
+        <>
+          {i.message}: <span className="answer">{sub.coi_details || 'no details given'}</span>
+        </>
+      ) : (
+        i.message
+      ),
+    evidence: i.field === 'coi_declared' || i.field === 'completed' ? <a href="#form-answers">Form answers ↓</a> : undefined,
   }));
   if (!formItems.length) formItems.push(form ? { mark: 'passed', check: 'Form answers', result: 'All required answers present and within limits.' } : { mark: 'none', check: 'Form answers', result: 'Not checked (imported before the checks existed).' });
   groups.push({ key: 'form', title: 'Form', status: worstOf(formItems), ran: fmtTime(form?.ranAt), items: formItems });
@@ -503,6 +513,77 @@ const PDF_HANDLING: Record<string, string> = {
 };
 
 /** What the AI pass says about the app (reference for chairs; judges see the first parts). */
+const ANSWERS: [string, string][] = [
+  ['team', 'Team name'],
+  ['lead_name', 'Lead contact name'],
+  ['lead_email', 'Lead contact email'],
+  ['members_raw', 'Team members'],
+  ['country', 'Country or region'],
+  ['coi_declared', 'CHI 2027 authors, committee members or organisers'],
+  ['coi_details', 'Details'],
+  ['app_name', 'App name'],
+  ['tagline', 'Tagline'],
+  ['one_liner', 'One-line description'],
+  ['description', 'Full description'],
+  ['audience', 'Intended audience'],
+  ['app_url', 'App URL'],
+  ['repo_url', 'Repository URL'],
+  ['video_url', 'Walkthrough video'],
+  ['icon_url', 'App icon'],
+  ['licence_declared', 'Open source licence'],
+  ['third_party', 'Third-party libraries, APIs, models and AI tools'],
+  ['personal_data', 'Personal data collected or processed'],
+  ['ip_confirmed', 'Intellectual property'],
+  ['dp_committed', 'Data protection'],
+  ['accessibility', 'Accessibility features'],
+  ['ai_components', 'LLM or AI components'],
+  ['notes', 'Anything else the judges should know'],
+];
+const URL_FIELDS = new Set(['app_url', 'repo_url', 'video_url', 'icon_url']);
+
+/** Everything the team answered on the form, as imported. Chairs only: includes lead contact and conflict details. */
+function FormAnswers({ sub }: { sub: DocumentData }) {
+  const show = (k: string): ReactNode => {
+    const v = sub[k];
+    if (k === 'coi_declared') return v ? 'Yes' : 'No';
+    if (Array.isArray(v)) return v.length ? v.join(', ') : null;
+    if (!v) return null;
+    if (URL_FIELDS.has(k)) return safeHref(v) ? <ExtLink href={v}>{String(v)}</ExtLink> : String(v);
+    return String(v);
+  };
+  const late = (sub.intake?.form?.issues ?? []).some((i: { field: string; level: string }) => i.field === 'completed' && i.level === 'flag');
+  return (
+    <details className="history" id="form-answers" open>
+      <summary>Form answers</summary>
+      <dl className="answers">
+        <dt>Response</dt>
+        <dd>
+          {sub.form_id}
+          {sub.form_ids?.length > 1 && ` (replaces ${sub.form_ids.filter((f: string) => f !== sub.form_id).join(', ')})`}
+        </dd>
+        <dt>Completed</dt>
+        <dd>
+          {fmtTime(sub.completed) ?? '—'}
+          {late && (
+            <>
+              {' '}
+              <Mk m="warning" /> late
+            </>
+          )}
+        </dd>
+        {ANSWERS.map(([k, label]) =>
+          k === 'coi_details' && !sub.coi_declared && !sub.coi_details ? null : (
+            <Fragment key={k}>
+              <dt>{label}</dt>
+              <dd className="answer">{show(k) ?? <span className="muted">—</span>}</dd>
+            </Fragment>
+          ),
+        )}
+      </dl>
+    </details>
+  );
+}
+
 function AiSummary({ sub, audit }: { sub: DocumentData; audit: DocumentData | undefined }) {
   const ai = audit?.ai;
   const r = ai?.report;

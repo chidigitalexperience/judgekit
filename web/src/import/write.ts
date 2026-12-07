@@ -18,6 +18,7 @@ export async function loadExisting(db: Firestore): Promise<Existing[]> {
     repo_url: String(d.get('repo_url') ?? ''),
     team: String(d.get('team') ?? ''),
     fingerprint: d.get('fingerprint') ?? undefined,
+    issues: d.get('intake.form.issues') ?? undefined,
   }));
 }
 

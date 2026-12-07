@@ -63,13 +63,13 @@ describe('checkEntry', () => {
   it('passes a clean entry', () => {
     expect(checkEntry(base)).toEqual([]);
   });
-  it('fails a bad email and late completion; flags an over-length tagline and a COI', () => {
+  it('fails a bad email; flags an over-length tagline, late completion and a COI', () => {
     const e: Entry = { ...base, tagline: 'x'.repeat(81), lead_email: 'nope', completed: '2026-12-05T12:00:00.000Z', coi_declared: true };
     const issues = checkEntry(e);
     expect(issues.map((i) => [i.field, i.level])).toEqual([
       ['lead_email', 'fail'],
       ['tagline', 'flag'],
-      ['completed', 'fail'],
+      ['completed', 'flag'],
       ['coi_declared', 'flag'],
     ]);
   });
@@ -113,6 +113,14 @@ describe('planImport', () => {
       { id: 'DX-001', form_id: '4', form_ids: ['2', '4'], repo_url: latest.repo_url, team: latest.team, fingerprint: fingerprint(latest) },
     ];
     expect(planImport(entries, existing).map((p) => p.kind)).toEqual(['superseded', 'unchanged']);
+  });
+
+  it('re-writes an unchanged response whose check results changed', () => {
+    const entries = parse(row());
+    const e = entries[0].entry;
+    const stale = [{ field: 'completed' as const, level: 'fail' as const, message: 'Completed after the deadline' }];
+    const existing: Existing[] = [{ id: 'DX-001', form_id: '2', repo_url: e.repo_url, team: e.team, fingerprint: fingerprint(e), issues: stale }];
+    expect(planImport(entries, existing)[0]).toMatchObject({ kind: 'changed', targetId: 'DX-001' });
   });
 
   it('sees an edited response as changed', () => {

@@ -8,7 +8,19 @@
 import { normaliseRepoUrl } from '../../../snapshot/lib.mjs';
 import type { Entry, Issue } from './mapExport';
 
-export type Existing = { id: string; form_id: string; form_ids?: string[]; repo_url: string; team: string; fingerprint?: string };
+export type Existing = {
+  id: string;
+  form_id: string;
+  form_ids?: string[];
+  repo_url: string;
+  team: string;
+  fingerprint?: string;
+  /** Form issues as stored at the last import; a row whose checks now differ is re-written. */
+  issues?: Issue[];
+};
+
+const sameIssues = (a: Issue[] | undefined, b: Issue[]) =>
+  JSON.stringify((a ?? []).map((i) => [i.field, i.level, i.message])) === JSON.stringify(b.map((i) => [i.field, i.level, i.message]));
 
 export type PlanItem = {
   row: number;
@@ -18,7 +30,7 @@ export type PlanItem = {
   /**
    * new:          not seen before → gets the next DX ID
    * unchanged:    same response already imported, same content → skipped
-   * changed:      same response ID already imported, content differs → updates it
+   * changed:      same response ID already imported, content or check results differ → updates it
    * resubmission: new response matching an existing submission or an earlier
    *               row by repo/team → replaces it if the chair confirms
    * superseded:   an earlier row replaced by a later resubmission in this upload
@@ -71,7 +83,7 @@ export function planImport(rows: { row: number; entry: Entry; issues: Issue[] }[
       continue;
     }
     if (known) {
-      const item: PlanItem = { ...base, kind: known.fingerprint === fp ? 'unchanged' : 'changed', targetId: known.id };
+      const item: PlanItem = { ...base, kind: known.fingerprint === fp && sameIssues(known.issues, r.issues) ? 'unchanged' : 'changed', targetId: known.id };
       items.push(item);
       keepers.push(item);
       continue;

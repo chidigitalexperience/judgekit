@@ -227,3 +227,9 @@ details.help { margin: 0.5rem 0 1rem; }
 details.help > summary { margin: 0.25rem 0; color: var(--navy); }
 details.help ol { margin: 0.5rem 0; padding-left: 1.25rem; }
 details.help li { margin: 0.25rem 0; }
+
+/* Form answers on the submission page */
+.answers { display: grid; grid-template-columns: minmax(10rem, 16rem) 1fr; gap: 0.5rem 1rem; margin: 0.75rem 0; }
+.answers dt { font-weight: 600; color: var(--muted); }
+.answers dd { margin: 0; }
+.answer { white-space: pre-wrap; overflow-wrap: anywhere; }
