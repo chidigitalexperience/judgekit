@@ -103,6 +103,12 @@ describe('live', () => {
     expect(liveStatus(s)).toMatchObject({ status: 'passed', detail: expect.stringMatching(/trackers: www.google-analytics.com/) });
     expect(liveStatus({ ...s, status: 404 }).status).toBe('failed');
   });
+  it('leaves out Lighthouse scores it did not get (Firestore rejects undefined)', () => {
+    const s = cleanLiveSummary({ requests: 2, lighthouse: { performance: null, accessibility: 0.8 } });
+    expect(s.lighthouse).toEqual({ accessibility: 80 });
+    expect(JSON.stringify(s)).not.toContain('undefined');
+    expect('title' in s).toBe(false);
+  });
 });
 
 describe('needsJob', () => {

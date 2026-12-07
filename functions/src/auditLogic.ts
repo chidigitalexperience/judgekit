@@ -187,7 +187,14 @@ export type LiveSummary = {
 
 export const SECURITY_HEADERS = ['https', 'strict-transport-security', 'content-security-policy', 'x-frame-options', 'x-content-type-options', 'referrer-policy'];
 
+/** Firestore rejects undefined anywhere in a document: drop those keys (summaries are plain JSON). */
+const dropUndefined = <T,>(o: T): T => JSON.parse(JSON.stringify(o));
+
 export function cleanLiveSummary(raw: unknown): LiveSummary {
+  return dropUndefined(liveSummary(raw));
+}
+
+function liveSummary(raw: unknown): LiveSummary {
   const r = (raw ?? {}) as Record<string, any>;
   const n = (v: unknown) => (Number.isFinite(v) && (v as number) >= 0 ? Math.round(v as number) : 0);
   const score = (v: unknown) => (typeof v === 'number' && v >= 0 && v <= 1 ? Math.round(v * 100) : undefined);

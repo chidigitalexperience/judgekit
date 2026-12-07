@@ -7,7 +7,6 @@ import { createReadStream, createWriteStream } from 'node:fs';
 import { lstat, readdir, readlink, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 
 export const runId = (prefix = 'local') =>
   process.env.GITHUB_RUN_ID ? `gh-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT ?? 1}` : `${prefix}-${randomUUID()}`;
@@ -41,16 +40,42 @@ export function api(base, secret) {
   return {
     queue: (kind, mode, ids) => call('GET', `auditQueue?kind=${kind}&mode=${mode}${ids ? `&ids=${encodeURIComponent(ids)}` : ''}`),
     post: (body) => call('POST', 'ingestAudit', body),
-    /** Download the pinned archive and check its SHA-256. */
+    /**
+     * Download the pinned archive and check its SHA-256. It comes in parts
+     * (a function response is capped at 32 MiB): each response says the
+     * total size, and the next part starts where this one ended.
+     */
     async archive(id, dest) {
-      const r = await fetch(`${base}/auditArchive?id=${id}`, { headers: auth, signal: AbortSignal.timeout(600_000) });
-      if (!r.ok) throw new Error(`archive ${r.status}`);
       const hash = createHash('sha256');
-      const tee = Readable.fromWeb(r.body).on('data', (c) => hash.update(c));
-      await pipeline(tee, createWriteStream(dest));
-      const want = r.headers.get('x-judgekit-sha256');
+      const outFile = createWriteStream(dest);
+      let offset = 0;
+      let size = Infinity;
+      let sha;
+      let want;
+      try {
+        do {
+          const r = await fetch(`${base}/auditArchive?id=${id}&offset=${offset}`, { headers: auth, signal: AbortSignal.timeout(600_000) });
+          if (!r.ok) throw new Error(`archive ${r.status}${offset ? ` at byte ${offset}` : ''}`);
+          const partSha = r.headers.get('x-judgekit-sha');
+          if (sha !== undefined && partSha !== sha) throw new Error('pinned commit changed during download; run again');
+          sha = partSha;
+          want = r.headers.get('x-judgekit-sha256');
+          const total = r.headers.get('x-judgekit-size');
+          size = total == null ? 0 : Number(total); // an older server sends the whole file at once
+          let got = 0;
+          for await (const c of Readable.fromWeb(r.body)) {
+            hash.update(c);
+            got += c.length;
+            if (!outFile.write(c)) await new Promise((ok) => outFile.once('drain', ok));
+          }
+          if (total != null && got === 0 && offset < size) throw new Error(`archive: empty part at byte ${offset}`);
+          offset += got;
+        } while (offset < size);
+      } finally {
+        await new Promise((ok, fail) => outFile.end((err) => (err ? fail(err) : ok())));
+      }
       if (want && hash.digest('hex') !== want) throw new Error('archive checksum mismatch');
-      return { sha: r.headers.get('x-judgekit-sha') };
+      return { sha };
     },
   };
 }

@@ -129,6 +129,9 @@ export const auditQueue = onRequest(OPTS, async (req, res) => {
   res.json({ items });
 });
 
+/** Largest part of an archive sent in one response (the limit is 32 MiB). */
+export const ARCHIVE_PART = 24 * 1024 * 1024;
+
 export const auditArchive = onRequest({ ...OPTS, timeoutSeconds: 300 }, async (req, res) => {
   if (req.method !== 'GET') return void res.status(405).json({ error: 'method not allowed' });
   if (!authorised(req, null)) return deny(res, 'archive: bad secret');
@@ -139,10 +142,25 @@ export const auditArchive = onRequest({ ...OPTS, timeoutSeconds: 300 }, async (r
   const file = getStorage().bucket().file(archivePath(id, sha));
   const [meta] = await file.getMetadata().catch(() => [null]);
   if (!meta) return void res.status(404).json({ error: 'archive missing' });
-  res.set({ 'content-type': 'application/gzip', 'content-length': String(meta.size), 'x-judgekit-sha': sha, 'x-judgekit-sha256': meta.metadata?.sha256 ?? '' });
+  // A function response is capped at 32 MiB, so the archive is served in
+  // parts: ?offset=N returns up to ARCHIVE_PART bytes from N, and
+  // x-judgekit-size says how many bytes there are in all.
+  const size = Number(meta.size);
+  const offset = Number(req.query.offset ?? 0);
+  if (!Number.isInteger(offset) || offset < 0 || (offset > 0 && offset >= size)) return void res.status(416).json({ error: 'bad offset' });
+  const end = Math.min(size, offset + ARCHIVE_PART); // exclusive
+  res.set({
+    'content-type': 'application/gzip',
+    'content-length': String(end - offset),
+    'x-judgekit-size': String(size),
+    'x-judgekit-offset': String(offset),
+    'x-judgekit-sha': sha,
+    'x-judgekit-sha256': meta.metadata?.sha256 ?? '',
+  });
+  if (end === offset) return void res.end();
   await new Promise<void>((resolve) => {
     file
-      .createReadStream()
+      .createReadStream({ start: offset, end: end - 1 })
       .on('error', (err) => {
         logger.error('archive stream failed', { id, err: String(err) });
         res.destroy();

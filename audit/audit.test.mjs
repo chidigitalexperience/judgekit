@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { checkLocations, claudeArgs } from './judgekit-audit.mjs';
 import { isPublicAddress, isTracker, siteOf } from './hosts.mjs';
-import { extract, neutralise, run, scrub } from './lib.mjs';
+import { api, extract, neutralise, run, scrub } from './lib.mjs';
+import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
 import { parseGitleaks, parseLicensee, parseOsv, parseSemgrep } from './parse.mjs';
 
 // Recorded output of the real scanners on an invented repo (fake keys,
@@ -169,6 +171,32 @@ describe('extract', () => {
       expect((await readdir(out)).sort()).toEqual(['LICENSE', 'app']);
       expect(await readdir(join(out, 'app'))).toEqual(['main.js']);
     } finally {
+      await rm(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('archive download', () => {
+  it('fetches a large archive in parts and checks the whole', async () => {
+    const data = Buffer.from('0123456789abcdefghijklmnopqrstuvwxyz'.repeat(3)); // 108 bytes, 25-byte parts
+    const sha256 = createHash('sha256').update(data).digest('hex');
+    const offsets = [];
+    const server = createServer((req, res) => {
+      const offset = Number(new URL(req.url, 'http://x').searchParams.get('offset') ?? 0);
+      offsets.push(offset);
+      const part = data.subarray(offset, offset + 25);
+      res.writeHead(200, { 'x-judgekit-size': String(data.length), 'x-judgekit-sha': 'abc', 'x-judgekit-sha256': sha256 }).end(part);
+    });
+    await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+    const tmp = await mkdtemp(join(tmpdir(), 'jk-dl-'));
+    try {
+      const client = api(`http://127.0.0.1:${server.address().port}`, 's');
+      const dest = join(tmp, 'a.tar.gz');
+      expect(await client.archive('DX-001', dest)).toEqual({ sha: 'abc' });
+      expect(offsets).toEqual([0, 25, 50, 75, 100]);
+      expect(Buffer.compare(await readFile(dest), data)).toBe(0);
+    } finally {
+      server.close();
       await rm(tmp, { recursive: true, force: true });
     }
   });
