@@ -146,6 +146,10 @@ const lineNo = (n: unknown) => (Number.isInteger(n) && (n as number) > 0 ? (n as
 
 /** Accept a scan summary from the runner: shape-check, trim, and cap list sizes. */
 export function cleanScanSummary(raw: unknown, max = 200): ScanSummary {
+  return deepClean(scanSummary(raw, max));
+}
+
+function scanSummary(raw: unknown, max: number): ScanSummary {
   const r = (raw ?? {}) as Record<string, unknown>;
   const arr = (v: unknown) => (Array.isArray(v) ? v.slice(0, max) : []);
   return {
@@ -187,11 +191,21 @@ export type LiveSummary = {
 
 export const SECURITY_HEADERS = ['https', 'strict-transport-security', 'content-security-policy', 'x-frame-options', 'x-content-type-options', 'referrer-policy'];
 
-/** Firestore rejects undefined anywhere in a document: drop those keys (summaries are plain JSON). */
-const dropUndefined = <T,>(o: T): T => JSON.parse(JSON.stringify(o));
+/**
+ * Firestore rejects undefined anywhere in a document (a dependency with no
+ * severity, a Lighthouse score it did not get). Drop it at every depth, in
+ * plain objects and arrays only.
+ */
+export function deepClean<T>(v: T): T {
+  if (Array.isArray(v)) return v.filter((x) => x !== undefined).map(deepClean) as T;
+  if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) {
+    return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, deepClean(x)])) as T;
+  }
+  return v;
+}
 
 export function cleanLiveSummary(raw: unknown): LiveSummary {
-  return dropUndefined(liveSummary(raw));
+  return deepClean(liveSummary(raw));
 }
 
 function liveSummary(raw: unknown): LiveSummary {

@@ -14,6 +14,7 @@ import {
   scanChecks,
   validate,
   type AiReport,
+  deepClean,
 } from './auditLogic.js';
 
 describe('declaredToSpdx', () => {
@@ -198,5 +199,17 @@ describe('AI report', () => {
   it('links files on known hosts only', () => {
     expect(fileLink('https://gitlab.com/g/sub/p.git', 's', { file: 'a b.ts' })).toBe('https://gitlab.com/g/sub/p/-/blob/s/a%20b.ts');
     expect(fileLink('https://git.example.org/a/b', 's', { file: 'a' })).toBeNull();
+  });
+});
+
+describe('deepClean', () => {
+  it('drops undefined at every depth and keeps everything else', () => {
+    const d = new Date(0);
+    expect(deepClean({ a: undefined, b: [{ severity: undefined, id: 'x' }, undefined], c: { d: null, e: 0, f: '' }, g: d })).toEqual({ b: [{ id: 'x' }], c: { d: null, e: 0, f: '' }, g: d });
+  });
+  it('cleans a scan summary with a dependency that has no severity', () => {
+    const s = cleanScanSummary({ deps: [{ package: 'p', version: '1', ids: ['GHSA-x'] }] });
+    expect(JSON.stringify(s)).not.toContain('undefined');
+    expect(s.deps[0]).not.toHaveProperty('severity');
   });
 });

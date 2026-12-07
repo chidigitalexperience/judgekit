@@ -35,6 +35,7 @@ import {
   AUDIT_KINDS,
   aiFlags,
   cleanLiveSummary,
+  deepClean,
   cleanScanSummary,
   judgeSummary,
   liveStatus,
@@ -71,6 +72,7 @@ const MAX_ARTIFACT_BYTES = 50 * 1024 ** 2;
 const kindOf = (v: unknown): AuditKind | null => (AUDIT_KINDS.includes(v as AuditKind) ? (v as AuditKind) : null);
 const str = (v: unknown, max = 2000) => (typeof v === 'string' ? v.slice(0, max) : undefined);
 const clean = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+
 
 /** Which secret a caller presented; the AI secret only opens the AI job. */
 function authorised(req: Request, kind: AuditKind | null): boolean {
@@ -282,7 +284,9 @@ async function result(kind: AuditKind, id: string, runId: string, body: Record<s
     artifacts[name.replace('.', '_')] = path;
   }
   if (Object.keys(artifacts).length) record.artifacts = artifacts;
-  record = clean(record);
+  record = deepClean(record);
+  if (pack) pack = deepClean(pack);
+  if (livePack) livePack = deepClean(livePack);
 
   await db.runTransaction(async (tx) => {
     const audit = await tx.get(auditRef);
