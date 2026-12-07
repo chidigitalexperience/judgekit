@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { checkLocations, claudeArgs } from './judgekit-audit.mjs';
 import { isPublicAddress, isTracker, siteOf } from './hosts.mjs';
-import { neutralise, scrub } from './lib.mjs';
+import { extract, neutralise, run, scrub } from './lib.mjs';
 import { parseGitleaks, parseLicensee, parseOsv, parseSemgrep } from './parse.mjs';
 
 // Recorded output of the real scanners on an invented repo (fake keys,
@@ -146,5 +146,30 @@ describe('scanner containers', () => {
     const local = scannerCommands({ repo: '/w/repo', out: '/w/out', docker: false, semgrepConfig: 'p/default' });
     expect(local.cmds.gitleaks.cmd).toBe('gitleaks');
     expect(local.prefix).toBe('/w/repo');
+  });
+});
+
+describe('extract', () => {
+  it("puts the repo's top level at the root, as the snapshot archives it", async () => {
+    const tmp = await mkdtemp(join(tmpdir(), 'jk-extract-'));
+    try {
+      const src = join(tmp, 'src');
+      await mkdir(join(src, 'app'), { recursive: true });
+      await writeFile(join(src, 'LICENSE'), 'MIT License\n');
+      await writeFile(join(src, 'app', 'main.js'), 'x\n');
+      const git = (...a) => run('git', ['-C', src, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...a]);
+      await git('init', '-q');
+      await git('add', '.');
+      await git('commit', '-qm', 'x');
+      const tar = join(tmp, 'src.tar.gz');
+      expect((await git('archive', '--format=tar.gz', '--prefix=source/', '-o', tar, 'HEAD')).code).toBe(0);
+      const out = join(tmp, 'out');
+      await mkdir(out);
+      await extract(tar, out);
+      expect((await readdir(out)).sort()).toEqual(['LICENSE', 'app']);
+      expect(await readdir(join(out, 'app'))).toEqual(['main.js']);
+    } finally {
+      await rm(tmp, { recursive: true, force: true });
+    }
   });
 });

@@ -89,9 +89,14 @@ export function run(cmd, args, { cwd, env, timeout = 600_000, input, maxOut = 50
   });
 }
 
-/** Unpack a source archive without restoring owners or permissions. */
+/**
+ * Unpack a source archive without restoring owners or permissions. The
+ * snapshot archives every repo under one top folder (`git archive
+ * --prefix=source/`), so that folder is stripped: the repo's own top level
+ * (LICENSE, README) lands in `dir`, and reported paths match the repository.
+ */
 export async function extract(tarFile, dir) {
-  const r = await run('tar', ['-xzf', tarFile, '-C', dir, '--no-same-owner', '--no-same-permissions'], { timeout: 300_000 });
+  const r = await run('tar', ['-xzf', tarFile, '-C', dir, '--strip-components=1', '--no-same-owner', '--no-same-permissions'], { timeout: 300_000 });
   if (r.code !== 0) throw new Error(`could not unpack the archive (tar exit ${r.code})`);
 }
 
