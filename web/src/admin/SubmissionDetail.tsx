@@ -87,6 +87,7 @@ export default function SubmissionDetail() {
         {safeHref(sub.repo_url) && <ExtLink href={sub.repo_url}>Repository ↗</ExtLink>}
         {sub.pinnedSha && <ExtLink href={pinnedTreeUrl(sub.repo_url, sub.pinnedSha)}>Pinned commit {String(sub.pinnedSha).slice(0, 7)} ↗</ExtLink>}
         {safeHref(sub.icon_url) && <ExtLink href={sub.icon_url}>Icon ↗</ExtLink>}
+        <Link to={`/admin/submissions/${id}/judge-view`}>Preview as judge</Link>
       </p>
       <p>
         <Mk m="failed" /> {worst('failed')} failed · <Mk m="warning" /> {worst('warning')} warnings · <Mk m="errored" /> {worst('errored')} errored

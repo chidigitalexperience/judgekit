@@ -5,7 +5,7 @@
 
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { signInWithCustomToken } from 'firebase/auth';
-import { doc, onSnapshot, serverTimestamp, updateDoc, type DocumentData } from 'firebase/firestore';
+import { doc, onSnapshot, serverTimestamp, updateDoc, type DocumentData, type Firestore } from 'firebase/firestore';
 import { useParams } from 'react-router';
 import { auth, db } from './firebase';
 import { ExtLink, safeHref } from '../admin/ExtLink';
@@ -133,19 +133,7 @@ export default function TaskPage() {
       )}
       {(mode === 'review' || mode === 'submitted') && (
         <main className="jk-main">
-          {mode === 'review' && (
-            <ol className="jk-steps" aria-label="How to review this entry">
-              <li>
-                <span className="jk-step">1</span> <span><strong>Try the app</strong> and watch the walkthrough video.</span>
-              </li>
-              <li>
-                <span className="jk-step">2</span> <span><strong>Read</strong> how it works and what the team says.</span>
-              </li>
-              <li>
-                <span className="jk-step">3</span> <span><strong>Score it</strong> on the right, write comments for the team, and submit.</span>
-              </li>
-            </ol>
-          )}
+          {mode === 'review' && <Steps />}
           <Pack submissionId={t.gate.submissionId} />
           <aside aria-labelledby="review-title" className="jk-aside">
             {mode === 'review' ? <ReviewForm taskId={t.taskId} onSubmitted={() => setMode('submitted')} /> : (
@@ -157,6 +145,44 @@ export default function TaskPage() {
           </aside>
         </main>
       )}
+    </Shell>
+  );
+}
+
+function Steps() {
+  return (
+    <ol className="jk-steps" aria-label="How to review this entry">
+      <li>
+        <span className="jk-step">1</span> <span><strong>Try the app</strong> and watch the walkthrough video.</span>
+      </li>
+      <li>
+        <span className="jk-step">2</span> <span><strong>Read</strong> how it works and what the team says.</span>
+      </li>
+      <li>
+        <span className="jk-step">3</span> <span><strong>Score it</strong> on the right, write comments for the team, and submit.</span>
+      </li>
+    </ol>
+  );
+}
+
+/**
+ * Chairs' preview of an entry's judge page (/admin/submissions/:id/judge-view):
+ * the same entry and review form a judge sees, read through the chairs' own
+ * sign-in. No task, no conflict step, and nothing is saved.
+ */
+export function JudgePreview({ submissionId, store, back }: { submissionId: string; store: Firestore; back: React.ReactNode }) {
+  return (
+    <Shell judge="Preview for chairs">
+      <div className="jk-wrap jk-preview-note" role="note">
+        <strong>Preview of {submissionId} as judges see it.</strong> The review form does not save or submit. {back}
+      </div>
+      <main className="jk-main">
+        <Steps />
+        <Pack submissionId={submissionId} store={store} />
+        <aside aria-labelledby="review-title" className="jk-aside">
+          <ReviewForm taskId="" onSubmitted={() => {}} preview />
+        </aside>
+      </main>
     </Shell>
   );
 }
@@ -348,9 +374,10 @@ function VideoPlayer({ player, appName }: { player: Exclude<Player, { kind: 'lin
   );
 }
 
-function Pack({ submissionId }: { submissionId: string }) {
+/** The entry as judges see it. `store` is the judges' Firestore, or the chairs' one for the admin preview. */
+function Pack({ submissionId, store = db }: { submissionId: string; store?: Firestore }) {
   const [p, setP] = useState<DocumentData | null | undefined>(undefined);
-  useEffect(() => onSnapshot(doc(db, 'packs', submissionId), (d) => setP(d.exists() ? d.data() : null), () => setP(null)), [submissionId]);
+  useEffect(() => onSnapshot(doc(store, 'packs', submissionId), (d) => setP(d.exists() ? d.data() : null), () => setP(null)), [submissionId, store]);
   if (p === undefined) return <section className="jk-pack">Loading the entry…</section>;
   if (p === null) return <section className="jk-pack">The entry could not be loaded. Reload the page, or contact the chairs.</section>;
   const a = p.audit;
@@ -606,7 +633,8 @@ type Draft = {
 };
 const EMPTY: Draft = { scores: {}, recommendation: null, privacy: { match: null, clear: null, fixable: null, notes: '' }, toTeam: '', toChairs: '', awards: [], concern: { has: false, details: '' } };
 
-function ReviewForm({ taskId, onSubmitted }: { taskId: string; onSubmitted: () => void }) {
+/** `preview` (admin preview): starts empty, never reads or saves a review, cannot submit. */
+function ReviewForm({ taskId, onSubmitted, preview = false }: { taskId: string; onSubmitted: () => void; preview?: boolean }) {
   const [d, setD] = useState<Draft | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -614,9 +642,16 @@ function ReviewForm({ taskId, onSubmitted }: { taskId: string; onSubmitted: () =
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef<Draft | null>(null);
 
+  useEffect(() => {
+    if (!preview) return;
+    latest.current = EMPTY;
+    setD(EMPTY);
+  }, [preview]);
   useEffect(
     () =>
-      onSnapshot(doc(db, 'reviews', taskId), (s) => {
+      preview
+        ? undefined
+        : onSnapshot(doc(db, 'reviews', taskId), (s) => {
         if (latest.current) return; // keep local edits; the server copy only seeds the form
         const r = s.data() ?? {};
         const seeded: Draft = {
@@ -631,10 +666,11 @@ function ReviewForm({ taskId, onSubmitted }: { taskId: string; onSubmitted: () =
         latest.current = seeded;
         setD(seeded);
       }),
-    [taskId],
+    [taskId, preview],
   );
 
   async function save(next: Draft) {
+    if (preview) return SaveContext.set('Preview: nothing is saved');
     SaveContext.set('Saving…');
     try {
       await updateDoc(doc(db, 'reviews', taskId), { ...next, updatedAt: serverTimestamp() });
@@ -785,7 +821,8 @@ function ReviewForm({ taskId, onSubmitted }: { taskId: string; onSubmitted: () =
         <button
           type="button"
           className="jk-btn jk-primary"
-          disabled={busy}
+          disabled={busy || preview}
+          title={preview ? 'Preview: judges submit here' : undefined}
           onClick={async () => {
             if (prog.missing.length) {
               setTried(true);
@@ -810,7 +847,9 @@ function ReviewForm({ taskId, onSubmitted }: { taskId: string; onSubmitted: () =
           {busy ? 'Submitting…' : 'Submit review'}
         </button>
       </div>
-      <p className="jk-muted">Your answers save automatically as a draft. Nothing is shared with the chairs until you submit.</p>
+      <p className="jk-muted">
+        {preview ? 'Preview for chairs: answers are not saved and the review cannot be submitted.' : 'Your answers save automatically as a draft. Nothing is shared with the chairs until you submit.'}
+      </p>
     </form>
   );
 }

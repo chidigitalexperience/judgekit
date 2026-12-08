@@ -11,6 +11,7 @@ import JudgesPage from './JudgesPage';
 import AssignPage from './AssignPage';
 import TrackingPage from './TrackingPage';
 import ScoresPage from './ScoresPage';
+import JudgeView from './JudgeView';
 
 type Gate = { state: 'loading' } | { state: 'signedOut' } | { state: 'denied'; email: string } | { state: 'ok'; user: User } | { state: 'error'; message: string };
 
@@ -69,6 +70,16 @@ export default function Admin() {
   }
 
   return (
+    <Routes>
+      {/* The judge page as judges see it: full page, without the admin bar. */}
+      <Route path="submissions/:id/judge-view" element={<JudgeView />} />
+      <Route path="*" element={<AdminPages email={gate.user.email} />} />
+    </Routes>
+  );
+}
+
+function AdminPages({ email }: { email: string | null }) {
+  return (
     <>
       <header className="bar">
         <strong>CHI Digital Experience Judging</strong>
@@ -82,7 +93,7 @@ export default function Admin() {
           <NavLink to="/admin/scores">Scores</NavLink>
         </nav>
         <span className="who">
-          {gate.user.email} <button onClick={() => signOut(auth)}>Sign out</button>
+          {email} <button onClick={() => signOut(auth)}>Sign out</button>
         </span>
       </header>
       <main className="page">
