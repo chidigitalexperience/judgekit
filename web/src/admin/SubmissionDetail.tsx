@@ -8,6 +8,7 @@ import { ExtLink, safeHref } from './ExtLink';
 import { MARK, Mk, type Mark } from './marks';
 import { AiPassHelp } from './AiPassHelp';
 import { plannedRows } from './planned';
+import { copyLength, fmtLength } from './videoCopy';
 
 /** The repository as it was at the pinned commit (GitHub, GitLab, Codeberg). */
 function pinnedTreeUrl(repoUrl: string | undefined, sha: string): string | null {
@@ -246,12 +247,15 @@ function buildGroups(id: string, sub: DocumentData, audit: DocumentData | undefi
     const copy = sub.video_copy;
     const job = sub.video_job;
     const current = copy?.sha && copy.forUrl === sub.video_url;
-    const len = copy?.seconds ? `${Math.floor(copy.seconds / 60)}:${String(copy.seconds % 60).padStart(2, '0')}` : 'length unknown';
+    const len = copy?.seconds ? fmtLength(copy.seconds) : 'length unknown';
+    const length = copyLength(sub);
     intake.push(
       job?.status === 'errored'
         ? { mark: 'errored', check: 'Video copy for judges', result: `${job.detail ?? 'The copy failed.'} Re-run the video workflow.`, evidence: urlLink.video }
         : current
-          ? { mark: 'passed', check: 'Video copy for judges', result: `Judges play our copy (${len}, ${copy.width}×${copy.height}).`, evidence: urlLink.video }
+          ? length?.over
+            ? { mark: 'warning', check: 'Video length', result: `${length.warning}. Judges play our copy (${copy.width}×${copy.height}).`, evidence: urlLink.video }
+            : { mark: 'passed', check: 'Video copy for judges', result: `Judges play our copy (${len}, ${copy.width}×${copy.height}).`, evidence: urlLink.video }
           : { mark: job?.status === 'running' ? 'running' : 'queued', check: 'Video copy for judges', result: copy?.sha ? 'The team changed the link: run the video workflow to copy the new one.' : 'Not copied yet: run the video workflow.', evidence: urlLink.video },
     );
   }

@@ -5,6 +5,7 @@ import { db } from '../firebase';
 import { AUDIT_JOBS, CHECKS, requestAudit, rerunChecks } from './callables';
 import { ExtLink, safeHref } from './ExtLink';
 import { MARK, Mk, type Mark } from './marks';
+import { copyLength } from './videoCopy';
 import { AiPassHelp } from './AiPassHelp';
 
 type Row = { id: string } & DocumentData;
@@ -24,7 +25,15 @@ function cells(r: Row, audit: DocumentData | undefined): Cell[] {
   ];
   for (const c of CHECKS) {
     const ch = r.checks?.[c.name];
-    out.push({ key: c.name, label: c.label, mark: (ch?.status as Mark) ?? 'none', reason: [ch?.detail, ch?.manual].filter(Boolean).join('\n') || 'Not run yet.' });
+    let mark: Mark = (ch?.status as Mark) ?? 'none';
+    let reason = [ch?.detail, ch?.manual].filter(Boolean).join('\n') || 'Not run yet.';
+    // A Drive video's length is only known from our copy.
+    const over = c.name === 'video' ? copyLength(r)?.warning : null;
+    if (over) {
+      if (mark !== 'failed' && mark !== 'errored') mark = 'warning';
+      reason = `Warning: ${over}\n${reason}`;
+    }
+    out.push({ key: c.name, label: c.label, mark, reason });
   }
   const snap = r.snapshot;
   out.push({
@@ -224,6 +233,8 @@ function Detail({ r, audit, cell }: { r: Row; audit: DocumentData | undefined; c
     else if (text) issues.push({ mark: cell.mark, text });
     if (src?.manual) issues.push({ mark: 'warning', text: `Check by hand: ${src.manual}` });
   }
+  const overLength = cell.key === 'video' ? copyLength(r)?.warning : null;
+  if (overLength) issues.unshift({ mark: 'warning', text: overLength });
   const state =
     cell.mark === 'none' ? 'Not run yet.' : cell.mark === 'running' ? 'Running now.' : cell.mark === 'queued' ? cell.reason : null;
 
