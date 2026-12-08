@@ -7,6 +7,7 @@ import { reopenReview } from './callables';
 import { DEFAULT_SCORE_SETTINGS, FLAG_LABEL, OUTCOMES, feedbackCsv, judgeStats, scoreRows, type JudgeStats, type ReviewIn, type Row as ScoreRow, type ScoreSettings } from './scores';
 import { Mk } from './marks';
 import { useCollection, useDoc, type Row } from './useCollection';
+import { AppIcon } from '../AppIcon';
 
 const REC_LABEL = Object.fromEntries(RECOMMENDATIONS) as Record<string, string>;
 const AWARD_LABEL = Object.fromEntries(AWARDS) as Record<string, string>;
@@ -118,7 +119,7 @@ export default function ScoresPage() {
               <tr className={isOpen ? 'open' : ''}>
                 {showRank && <td className="rank">{r.rank}</td>}
                 <td>
-                  <Link to={`/admin/submissions/${s.id}`}>{s.id}</Link>{' '}
+                  <AppIcon id={s.id} name={s.app_name ?? ''} sha={s.icon_copy?.sha} size="sm" /><Link to={`/admin/submissions/${s.id}`}>{s.id}</Link>{' '}
                   <button className="row-toggle" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : s.id)}>
                     {s.app_name || 'Reviews'}
                   </button>

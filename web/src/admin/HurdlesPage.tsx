@@ -6,6 +6,7 @@ import { ExtLink, safeHref } from './ExtLink';
 import { DECISIONS, HURDLES, blockers, standing, suggest, type HurdleKey, type HurdleStatus, type Suggestion } from './hurdles';
 import { MARK, Mk, type Mark } from './marks';
 import { useCollection } from './useCollection';
+import { AppIcon } from '../AppIcon';
 
 const STATUS: Record<HurdleStatus, { label: string; mark: Mark }> = {
   decide: { label: 'Needs a decision', mark: 'warning' },
@@ -115,7 +116,7 @@ export default function HurdlesPage() {
                 <Fragment key={s.id}>
                   <tr className={isOpen ? 'open' : ''}>
                     <td>
-                      <Link to={`/admin/submissions/${s.id}`}>{s.id}</Link> {s.app_name}
+                      <AppIcon id={s.id} name={s.app_name ?? ''} sha={s.icon_copy?.sha} size="sm" /><Link to={`/admin/submissions/${s.id}`}>{s.id}</Link> {s.app_name}
                       <div className="small">{s.team}</div>
                     </td>
                     <td className="links">

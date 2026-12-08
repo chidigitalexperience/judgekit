@@ -233,3 +233,7 @@ details.help li { margin: 0.25rem 0; }
 .answers dt { font-weight: 600; color: var(--muted); }
 .answers dd { margin: 0; }
 .answer { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* App icon in list rows (AppIcon size="sm"): the entry's icon, or its initials. */
+.jk-icon-sm { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; margin-right: 0.4rem; vertical-align: middle; border-radius: 4px; background: var(--navy); color: #fff; font-size: 0.6rem; font-weight: 600; line-height: 1; }
+img.jk-icon-sm { display: inline-block; object-fit: cover; background: #fff; border: 1px solid var(--border); }

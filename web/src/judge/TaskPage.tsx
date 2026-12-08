@@ -14,6 +14,7 @@ import { progress } from './progress';
 import { playerFor, type Player } from './video';
 import { AWARDS, CONFLICT_LIST, CRITERIA, INTRO, PRIVACY, RECOMMENDATIONS } from './rubric';
 import './judge.css';
+import { AppIcon } from '../AppIcon';
 
 type OtherTask = { taskId: string; submissionId: string; appName: string; state: string; started: boolean; url: string | null };
 type Opened = {
@@ -40,26 +41,6 @@ async function api<T>(name: string, data: unknown): Promise<T> {
   if (body.error) throw new Error(body.error.message || 'Something went wrong.');
   if (!r.ok) throw new Error('The server could not be reached. Check your connection (a VPN may help in mainland China).');
   return body.result as T;
-}
-
-const initials = (s: string) =>
-  s
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join('') || '?';
-
-/** The entry's icon, from our own copy (/icons/{id}); the app's initials if there is none or it fails to load. */
-function AppIcon({ id, name, sha, large }: { id: string; name: string; sha?: string | null; large?: boolean }) {
-  const [failed, setFailed] = useState(false);
-  const cls = `jk-icon${large ? ' jk-icon-lg' : ''}`;
-  if (sha && !failed) return <img className={`${cls} jk-icon-img`} src={`/icons/${encodeURIComponent(id)}?v=${encodeURIComponent(sha)}`} alt="" onError={() => setFailed(true)} />;
-  return (
-    <div aria-hidden="true" className={cls}>
-      {initials(name)}
-    </div>
-  );
 }
 
 export default function TaskPage() {
@@ -410,7 +391,7 @@ function Pack({ submissionId, store = db }: { submissionId: string; store?: Fire
     <section aria-labelledby="pack-title" className="jk-pack">
       <div className="jk-card">
         <div className="jk-entry">
-          <AppIcon id={submissionId} name={p.app_name ?? ''} sha={p.icon_copy?.sha} large />
+          <AppIcon id={submissionId} name={p.app_name ?? ''} sha={p.icon_copy?.sha} size="lg" />
           <div className="jk-entry-text">
             <span className="jk-muted">{submissionId}</span>
             <h1 id="pack-title">{p.app_name}</h1>

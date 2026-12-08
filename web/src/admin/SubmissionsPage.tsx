@@ -7,6 +7,7 @@ import { ExtLink, safeHref } from './ExtLink';
 import { MARK, Mk, type Mark } from './marks';
 import { copyLength } from './videoCopy';
 import { AiPassHelp } from './AiPassHelp';
+import { AppIcon } from '../AppIcon';
 
 type Row = { id: string } & DocumentData;
 
@@ -151,6 +152,7 @@ export default function SubmissionsPage() {
                 <Fragment key={r.id}>
                   <tr className={sel ? 'open' : ''}>
                     <td>
+                      <AppIcon id={r.id} name={r.app_name ?? ''} sha={r.icon_copy?.sha} size="sm" />
                       <Link to={`/admin/submissions/${r.id}`}>{r.id}</Link>
                     </td>
                     <td>

@@ -8,6 +8,7 @@ import { eligible } from './hurdles';
 import { Mk, type Mark } from './marks';
 import { TAG_LABEL } from './roster';
 import { useCollection, type Row } from './useCollection';
+import { AppIcon } from '../AppIcon';
 
 const same = (a: Pair, b: Pair) => a.submissionId === b.submissionId && a.judgeId === b.judgeId;
 const isTech = (j?: Row) => (j?.tags ?? []).includes('technical');
@@ -141,7 +142,7 @@ export default function AssignPage() {
               return (
                 <tr key={s.id}>
                   <td>
-                    <Link to={`/admin/submissions/${s.id}`}>{s.id}</Link> {s.app_name}
+                    <AppIcon id={s.id} name={s.app_name ?? ''} sha={s.icon_copy?.sha} size="sm" /><Link to={`/admin/submissions/${s.id}`}>{s.id}</Link> {s.app_name}
                     <div className="small">{s.team}</div>
                   </td>
                   <td>

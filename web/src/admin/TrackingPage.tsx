@@ -6,6 +6,7 @@ import { EmailCard } from './EmailCard';
 import { DEFAULT_SETTINGS, reminderEmail, type JudgingSettings } from './emails';
 import { Mk, type Mark } from './marks';
 import { useCollection, useDoc, type Row } from './useCollection';
+import { AppIcon } from '../AppIcon';
 
 const who = () => auth.currentUser?.email ?? 'chair';
 const when = (ts: { toDate?: () => Date } | null | undefined) => (ts?.toDate ? ts.toDate().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : null);
@@ -212,7 +213,7 @@ export default function TrackingPage() {
               return (
                 <tr key={s.id}>
                   <td>
-                    <Link to={`/admin/submissions/${s.id}`}>{s.id}</Link> {s.app_name}
+                    <AppIcon id={s.id} name={s.app_name ?? ''} sha={s.icon_copy?.sha} size="sm" /><Link to={`/admin/submissions/${s.id}`}>{s.id}</Link> {s.app_name}
                     <div className="small">{s.team}</div>
                   </td>
                   <td>

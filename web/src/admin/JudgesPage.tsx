@@ -6,6 +6,7 @@ import { Mk, type Mark } from './marks';
 import { DEFAULT_MAX_LOAD, TAGS, TAG_LABEL, parseRoster, type JudgeInput } from './roster';
 import { useCollection, useDoc, type Row } from './useCollection';
 import { EmailCard } from './EmailCard';
+import { AppIcon } from '../AppIcon';
 
 const who = () => auth.currentUser?.email ?? 'chair';
 
@@ -33,6 +34,7 @@ export default function JudgesPage() {
   if (!judges || !tasks || !links || !subs || settingsDoc === undefined) return <p>Loading…</p>;
   const settings: JudgingSettings = { ...DEFAULT_SETTINGS, ...(settingsDoc ?? {}) };
   const appName = new Map(subs.map((s) => [s.id, String(s.app_name ?? '')]));
+  const iconSha = new Map(subs.map((s) => [s.id, s.icon_copy?.sha as string | undefined]));
   const linkOf = new Map(links.map((l) => [l.id, String(l.url)]));
   const tasksOf = (jid: string) => tasks.filter((t) => t.judgeId === jid && t.state !== 'cancelled');
   const openTasksOf = (jid: string) => tasksOf(jid).filter((t) => t.state === 'open');
@@ -80,6 +82,7 @@ export default function JudgesPage() {
                 <td className="small">
                   {(j.conflicts ?? []).map((c: string) => (
                     <div key={c}>
+                      <AppIcon id={c} name={appName.get(c) ?? ''} sha={iconSha.get(c)} size="sm" />
                       {c} {appName.get(c)}
                     </div>
                   ))}
@@ -92,7 +95,7 @@ export default function JudgesPage() {
               {isOpen && (
                 <tr className="detail">
                   <td colSpan={6}>
-                    <JudgePanel judge={j} tasks={ts} appName={appName} existing={judges} />
+                    <JudgePanel judge={j} tasks={ts} appName={appName} iconSha={iconSha} existing={judges} />
                   </td>
                 </tr>
               )}
@@ -191,7 +194,7 @@ function SendRow({ judge, unsent, open, lineOf, settings, onSent }: { onSent: ()
 }
 
 /** Row panel: edit a judge, see their tasks, undo a send, set inactive. */
-function JudgePanel({ judge, tasks, appName, existing }: { judge: Row; tasks: Row[]; appName: Map<string, string>; existing: Row[] }) {
+function JudgePanel({ judge, tasks, appName, iconSha, existing }: { judge: Row; tasks: Row[]; appName: Map<string, string>; iconSha: Map<string, string | undefined>; existing: Row[] }) {
   const [f, setF] = useState({
     name: String(judge.name ?? ''),
     email: String(judge.email ?? ''),
@@ -250,7 +253,8 @@ function JudgePanel({ judge, tasks, appName, existing }: { judge: Row; tasks: Ro
           <ul className="lines">
             {tasks.map((t) => (
               <li key={t.id}>
-                <Mk m={t.state === 'submitted' ? 'passed' : t.state === 'returned' ? 'failed' : 'none'} /> {t.submissionId} {appName.get(t.submissionId)}{' '}
+                <Mk m={t.state === 'submitted' ? 'passed' : t.state === 'returned' ? 'failed' : 'none'} /> <AppIcon id={t.submissionId} name={appName.get(t.submissionId) ?? ''} sha={iconSha.get(t.submissionId)} size="sm" />
+                {t.submissionId} {appName.get(t.submissionId)}{' '}
                 <span className="small">{t.state === 'submitted' ? 'review submitted' : t.state === 'returned' ? 'returned (conflict)' : (judge.emailedTaskIds ?? []).includes(t.id) ? 'open, link emailed' : 'open, link not emailed'}</span>
               </li>
             ))}
