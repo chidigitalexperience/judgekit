@@ -245,3 +245,10 @@ button.danger { border-color: var(--error); color: var(--error); }
 /* App icon in list rows (AppIcon size="sm"): the entry's icon, or its initials. */
 .jk-icon-sm { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; margin-right: 0.4rem; vertical-align: middle; border-radius: 4px; background: var(--navy); color: #fff; font-size: 0.6rem; font-weight: 600; line-height: 1; }
 img.jk-icon-sm { display: inline-block; object-fit: cover; background: #fff; border: 1px solid var(--border); }
+
+/* Results page: checklist editor with the judges' notes beside it */
+.results-checklist { display: grid; gap: 1rem 1.5rem; grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr); align-items: start; }
+@media (max-width: 60rem) { .results-checklist { grid-template-columns: 1fr; } }
+.judges-notes { display: grid; gap: 0.5rem; }
+.judges-notes .answers { grid-template-columns: 1fr; gap: 0.15rem; margin: 0.25rem 0; }
+.judges-notes dd { margin: 0 0 0.4rem; }

@@ -43,8 +43,56 @@ export function checklistSuggestions(sub: Record<string, any>, audit: Record<str
   if (warned(scan.deps)) out.push({ key: 'deps', text: 'Update dependencies with high or critical vulnerabilities.', why: scan.deps?.detail ?? 'Dependency scan.' });
   if (warned(scan.code)) out.push({ key: 'code', text: 'Fix the high-severity findings from the code scan.', why: scan.code?.detail ?? 'Code scan.' });
   if (warned(sub.checks?.icon)) out.push({ key: 'icon', text: 'Upload a square PNG icon, at least 512 × 512, in the icon section below.', why: sub.checks?.icon?.detail ?? 'Icon check.' });
+
+  // AI pass: data, keys, reviewer-aimed text, items worth checking.
+  (r?.personal_data ?? []).forEach((p: { data: string; declared: string; sent_to?: string[] }, i: number) => {
+    if (p.declared === 'no')
+      out.push({ key: `undeclared-${i}`, text: `Add to your personal data statement: ${p.data}${p.sent_to?.length ? ` (sent to ${p.sent_to.join(', ')})` : ''}, or stop collecting it.`, why: "The app handles this personal data but the team's statement does not mention it (AI pass)." });
+  });
+  (r?.ai_components ?? []).forEach((a: { service: string; key_location: string }, i: number) => {
+    if (a.key_location === 'client')
+      out.push({ key: `aikey-${i}`, text: `Move the ${a.service} key out of the app's own code to a server, and rotate it.`, why: 'An AI service key is shipped to the browser or device, where anyone can read it (AI pass).' });
+  });
+  if ((r?.injection_attempts ?? []).length)
+    out.push({ key: 'injection', text: 'Remove text addressed to AI reviewers from your repository.', why: `${r.injection_attempts.length} place(s) with instructions aimed at AI tools (AI pass).` });
+  (r?.worth_checking ?? []).forEach((w: { summary: string; kind?: string }, i: number) =>
+    out.push({ key: `worth-${i}`, text: w.summary, why: `Flagged as worth checking${w.kind ? ` (${w.kind})` : ''} by the AI pass. Reword as a change for the team, or skip it.` }),
+  );
+
+  // Live app: trackers, accessibility, security headers.
+  const ls = audit?.live?.summary;
+  if (ls?.trackers?.length)
+    out.push({ key: 'trackers', text: `Remove analytics or tracking (${ls.trackers.join(', ')}), or declare it in your personal data statement and ask attendees first.`, why: 'Trackers contacted when the app loads (live-app check).' });
+  if (ls?.axe && (ls.axe.critical > 0 || ls.axe.serious > 0)) {
+    const ids = (ls.axe.violations ?? []).filter((v: { impact: string }) => v.impact === 'critical' || v.impact === 'serious').map((v: { id: string }) => v.id);
+    out.push({ key: 'axe', text: `Fix the critical and serious accessibility issues${ids.length ? `: ${ids.slice(0, 8).join(', ')}` : ''}.`, why: `Automated accessibility check (axe): ${ls.axe.critical} critical, ${ls.axe.serious} serious.` });
+  }
+  const missingHeaders = Object.entries((ls?.headers ?? {}) as Record<string, boolean>).filter(([, ok]) => !ok).map(([h]) => h);
+  if (missingHeaders.includes('https')) out.push({ key: 'https', text: 'Serve the app over HTTPS only.', why: 'The deployed app is not served over HTTPS (live-app check).' });
+  const headers = missingHeaders.filter((h) => h !== 'https');
+  if (headers.length) out.push({ key: 'headers', text: `Add these security headers to the deployed app: ${headers.join(', ')}.`, why: 'Missing from the deployed app (live-app check).' });
+
+  // Video over 5 minutes.
+  const seconds = Number(sub.video_copy?.seconds);
+  // Only length warnings: a missing or private video is covered by the links section of the team page.
+  if (sub.checks?.video?.status === 'warning' || seconds > 300)
+    out.push({ key: 'video', text: 'Keep the updated walkthrough video to 5 minutes or less.', why: sub.checks?.video?.detail ?? `The video is ${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')} long.` });
+
+  // Conditions written during hurdle review.
+  for (const [key, label] of HURDLE_LABEL) {
+    const note = String(sub.hurdles?.[key]?.note ?? '').trim();
+    if (note) out.push({ key: `hurdle-${key}`, text: note, why: `Note from hurdle review (${label}, ${sub.hurdles[key].decision ?? 'no decision'}). Reword as a change for the team, or skip it.` });
+  }
+  const override = String(sub.hurdles?.override?.note ?? '').trim();
+  if (override) out.push({ key: 'hurdle-override', text: override, why: 'Override note from hurdle review. Reword as a change for the team, or skip it.' });
   return out;
 }
+
+const HURDLE_LABEL = [
+  ['open_source', 'Open source'],
+  ['security', 'Security'],
+  ['data_protection', 'Data protection'],
+] as const;
 
 export type ResultsSettings = { siteUrl: string; fromAddress: string; signature: string; due: string };
 

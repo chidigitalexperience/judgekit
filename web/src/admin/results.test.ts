@@ -24,6 +24,39 @@ describe('checklistSuggestions', () => {
     expect(s[1].text).toContain('Friend finder');
   });
 
+  it('covers the other AI, live-app, video and hurdle flags, whatever the hurdle decision', () => {
+    const full = {
+      ai: {
+        report: {
+          personal_data: [{ data: 'email address', declared: 'no', sent_to: ['Firebase'] }, { data: 'saved talks', declared: 'yes', sent_to: [] }],
+          ai_components: [{ service: 'OpenAI', key_location: 'client' }, { service: 'Gemini', key_location: 'server' }],
+          injection_attempts: [{ file: 'README.md' }],
+          worth_checking: [{ summary: 'Uploads go to a public bucket', kind: 'security' }],
+        },
+      },
+      live: { summary: { trackers: ['google-analytics.com'], axe: { critical: 1, serious: 2, violations: [{ id: 'color-contrast', impact: 'serious' }, { id: 'region', impact: 'moderate' }] }, headers: { https: true, 'content-security-policy': false, 'x-frame-options': true } } },
+    };
+    const sub = {
+      checks: { video: { status: 'warning', detail: 'Video is 6:10 (max 5:00)' } },
+      hurdles: { security: { decision: 'pass', note: 'Rotate the leaked key before CHI' }, open_source: { decision: 'pass' }, override: { note: 'Allowed despite late repo' } },
+    };
+    const s = checklistSuggestions(sub, full);
+    expect(s.map((x) => x.key)).toEqual(['undeclared-0', 'aikey-0', 'injection', 'worth-0', 'trackers', 'axe', 'headers', 'video', 'hurdle-security', 'hurdle-override']);
+    expect(s.find((x) => x.key === 'axe')!.text).toContain('color-contrast');
+    expect(s.find((x) => x.key === 'axe')!.text).not.toContain('region');
+    expect(s.find((x) => x.key === 'headers')!.text).toContain('content-security-policy');
+    expect(s.find((x) => x.key === 'hurdle-security')!.text).toBe('Rotate the leaked key before CHI');
+  });
+
+  it('flags a copied video over 5 minutes even without a check warning', () => {
+    expect(checklistSuggestions({ video_copy: { seconds: 330 } }, {}).map((x) => x.key)).toEqual(['video']);
+    expect(checklistSuggestions({ video_copy: { seconds: 290 } }, {})).toEqual([]);
+  });
+
+  it('does not call a missing video too long', () => {
+    expect(checklistSuggestions({ checks: { video: { status: 'failed', detail: 'No video URL given' } } }, {})).toEqual([]);
+  });
+
   it('suggests nothing without an audit', () => {
     expect(checklistSuggestions({}, undefined)).toEqual([]);
   });

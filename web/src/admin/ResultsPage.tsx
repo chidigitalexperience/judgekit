@@ -10,6 +10,7 @@ import { DEFAULT_CONSENT, DELIVERY_LABEL, FIELD_LABEL, checklistSuggestions, res
 import { useCollection, useDoc, type Row } from './useCollection';
 import { AppIcon } from '../AppIcon';
 import { TeamPage, type TeamView } from '../results/TeamPage';
+import { PRIVACY, RECOMMENDATIONS } from '../judge/rubric';
 
 const errText = (e: unknown) => (e as { message?: string })?.message?.replace(/^.*?: /, '') ?? String(e);
 const fmt = (v: unknown) => {
@@ -43,6 +44,8 @@ export default function ResultsPage() {
   const subs = useCollection('submissions');
   const results = useCollection('results');
   const links = useCollection('resultLinks');
+  const reviews = useCollection('reviews');
+  const judges = useCollection('judges');
   const changes = useGroup('changes');
   const items = useGroup('items');
   const requests = useGroup('requests');
@@ -50,7 +53,7 @@ export default function ResultsPage() {
   const judging = useDoc('config/judging');
   const [open, setOpen] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
-  if (!subs || !results || !links || !changes || !items || !requests || cfg === undefined || judging === undefined) return <p>Loading…</p>;
+  if (!subs || !results || !links || !reviews || !judges || !changes || !items || !requests || cfg === undefined || judging === undefined) return <p>Loading…</p>;
 
   const decided = subs.filter((s) => (s.outcome === 'accept' || s.outcome === 'decline') && !s.withdrawn);
   const resultOf = new Map(results.map((r) => [r.id, r]));
@@ -156,6 +159,8 @@ export default function ResultsPage() {
                         changes={changes.filter((c) => c.entry === s.id)}
                         items={items.filter((i) => i.entry === s.id)}
                         requests={requests.filter((x) => x.entry === s.id)}
+                        reviews={reviews.filter((x) => x.submissionId === s.id && x.status === 'submitted')}
+                        judgeName={(id: string) => String(judges.find((j) => j.id === id)?.name ?? id)}
                         settings={settings}
                         run={run}
                       />
@@ -286,11 +291,13 @@ type EntryProps = {
   changes: GroupRow[];
   items: GroupRow[];
   requests: GroupRow[];
+  reviews: Row[];
+  judgeName: (id: string) => string;
   settings: { siteUrl: string; fromAddress: string; signature: string; due: string };
   run: (label: string, fn: () => Promise<unknown>) => Promise<void>;
 };
 
-function Entry({ sub, result, link, changes, items, requests, settings, run }: EntryProps) {
+function Entry({ sub, result, link, changes, items, requests, reviews, judgeName, settings, run }: EntryProps) {
   const [preview, setPreview] = useState<TeamView | null>(null);
   const [audit, setAudit] = useState<DocumentData | null | undefined>(undefined);
   useEffect(() => onSnapshot(doc(db, `audits/${sub.id}`), (d) => setAudit(d.exists() ? d.data() : null)), [sub.id]);
@@ -338,7 +345,10 @@ function Entry({ sub, result, link, changes, items, requests, settings, run }: E
       {accepted && result?.tokenHash && (
         <>
           <Changes sub={sub} changes={changes} run={run} />
-          <Checklist sub={sub} audit={audit} items={items} />
+          <div className="results-checklist">
+            <Checklist sub={sub} audit={audit} items={items} />
+            <JudgesNotes reviews={reviews} judgeName={judgeName} />
+          </div>
           <Requests sub={sub} requests={requests} run={run} />
           <Answers result={result} />
         </>
@@ -627,5 +637,62 @@ function Answers({ result }: { result: Row }) {
         <dd>{d.consent ? `Agreed by ${d.consent.leadName}, ${fmt(d.consent.agreedAt)} (text version ${d.consent.version}) · demo: ${d.consent.demo}` : '—'}</dd>
       </dl>
     </details>
+  );
+}
+
+// ---------------------------------------------------------------- judges' notes (chairs only)
+
+const REC = Object.fromEntries(RECOMMENDATIONS) as Record<string, string>;
+const privacyAnswer = (k: string, v: unknown) => (PRIVACY.find((p) => p.key === k)?.options.find(([o]) => o === v)?.[1] as string | undefined) ?? '—';
+
+/** What the judges said that the team never sees, beside the checklist: conditions are often in here. */
+function JudgesNotes({ reviews, judgeName }: { reviews: Row[]; judgeName: (id: string) => string }) {
+  return (
+    <aside className="judges-notes" aria-labelledby="judges-notes-h">
+      <h3 id="judges-notes-h">What the judges said (chairs only)</h3>
+      {!reviews.length && <p className="small">No submitted reviews.</p>}
+      {[...reviews]
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map((r) => (
+          <div key={r.id} className="review-card">
+            <p>
+              <strong>{judgeName(r.judgeId)}</strong> · {REC[r.recommendation] ?? '—'}
+              {r.awards?.length ? <span className="small"> · award nomination</span> : null}
+            </p>
+            <dl className="answers">
+              {PRIVACY.map((p) => (
+                <Fragment key={p.key}>
+                  <dt className="small">{p.label}</dt>
+                  <dd>{privacyAnswer(p.key, r.privacy?.[p.key])}</dd>
+                </Fragment>
+              ))}
+              {r.privacy?.notes?.trim() && (
+                <>
+                  <dt className="small">Personal data notes</dt>
+                  <dd className="answer">{r.privacy.notes}</dd>
+                </>
+              )}
+              {r.concern?.has && (
+                <>
+                  <dt className="small">Open source or security concern</dt>
+                  <dd className="answer">{r.concern.details || '—'}</dd>
+                </>
+              )}
+              {r.toChairs?.trim() && (
+                <>
+                  <dt className="small">Confidential comments</dt>
+                  <dd className="answer">{r.toChairs}</dd>
+                </>
+              )}
+            </dl>
+            {r.toTeam?.trim() && (
+              <details>
+                <summary className="small">Comments for the team (the team sees these)</summary>
+                <p className="answer">{r.toTeam}</p>
+              </details>
+            )}
+          </div>
+        ))}
+    </aside>
   );
 }
