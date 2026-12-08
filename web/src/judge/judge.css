@@ -26,7 +26,7 @@
 .jk a { color: var(--blue); }
 .jk :focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
 
-.jk-wrap { max-width: 72rem; margin: 0 auto; padding: 0 1rem; }
+.jk-wrap { max-width: 52rem; margin: 0 auto; padding: 0 1rem; }
 .jk-header { background: var(--navy); color: #fff; }
 .jk-header a { color: #fff; }
 .jk-header-in { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; align-items: center; padding-block: 0.75rem; }
@@ -35,14 +35,14 @@
 .jk-title { font-size: 1.25rem; font-weight: 600; }
 .jk-nav { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
 
-.jk-taskbar { background: #fff; border-bottom: 1px solid var(--border); }
+.jk-taskbar { background: #fff; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
 .jk-taskbar-in { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; padding-block: 0.5rem; }
 .jk-taskbar-end { margin-left: auto; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
 .jk-linkbtn.jk-quiet-danger { color: var(--danger); text-decoration: none; }
 .jk-linkbtn.jk-quiet-danger:hover { text-decoration: underline; }
 
-.jk-main { max-width: 72rem; margin: 0 auto; padding: 1rem; display: grid; gap: 1rem; }
-@media (min-width: 60rem) { .jk-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+/* One column (decided 8 Dec): the entry, then the review below it. A readable width; the task bar stays in view. */
+.jk-main { max-width: 52rem; margin: 0 auto; padding: 1rem; display: grid; gap: 1.5rem; }
 .jk-narrow { max-width: 42rem; margin: 0 auto; padding: 1.5rem 1rem; }
 .jk-center { text-align: center; padding: 3rem 1rem; }
 .jk-pack, .jk-aside { display: grid; gap: 1rem; min-width: 0; }
@@ -157,10 +157,6 @@ ul.jk-todo a:hover { text-decoration: underline; }
 .jk-fieldset.jk-missing > legend { float: left; width: 100%; margin-bottom: 0.5rem; }
 .jk-fieldset.jk-missing > legend + * { clear: both; }
 
-/* Wide screens: the entry stays in view while the review form scrolls; a long entry scrolls on its own */
-@media (min-width: 60rem) {
-  .jk-main > .jk-pack { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; overscroll-behavior: contain; padding-right: 0.25rem; }
-}
 
 /* Submitted review, read-only */
 .jk-done { background: #fff; border: 2px solid var(--ok, #2e7d4f); border-radius: var(--R); overflow: hidden; }
@@ -182,3 +178,6 @@ ul.jk-todo a:hover { text-decoration: underline; }
 
 /* Chairs' preview banner (admin only) */
 .jk-preview-note { margin-top: 1rem; padding: 0.75rem 1rem; border: 1px dashed var(--border); border-radius: var(--r); background: #fffbe6; }
+
+/* Anchors land below the sticky task bar */
+.jk [id] { scroll-margin-top: 4rem; }

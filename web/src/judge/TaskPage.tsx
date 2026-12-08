@@ -134,15 +134,19 @@ export default function TaskPage() {
       {(mode === 'review' || mode === 'submitted') && (
         <main className="jk-main">
           {mode === 'review' && <Steps />}
+          {/* Submitted: what they sent comes first, the entry below for reference. */}
+          {mode === 'submitted' && (
+            <aside aria-labelledby="review-title" className="jk-aside">
+              <NextTask tasks={t.tasks} current={t.taskId} />
+              <Submitted taskId={t.taskId} />
+            </aside>
+          )}
           <Pack submissionId={t.gate.submissionId} />
-          <aside aria-labelledby="review-title" className="jk-aside">
-            {mode === 'review' ? <ReviewForm taskId={t.taskId} onSubmitted={() => setMode('submitted')} /> : (
-              <>
-                <NextTask tasks={t.tasks} current={t.taskId} />
-                <Submitted taskId={t.taskId} />
-              </>
-            )}
-          </aside>
+          {mode === 'review' && (
+            <aside aria-labelledby="review-title" className="jk-aside">
+              <ReviewForm taskId={t.taskId} onSubmitted={() => setMode('submitted')} />
+            </aside>
+          )}
         </main>
       )}
     </Shell>
@@ -159,7 +163,7 @@ function Steps() {
         <span className="jk-step">2</span> <span><strong>Read</strong> how it works and what the team says.</span>
       </li>
       <li>
-        <span className="jk-step">3</span> <span><strong>Score it</strong> on the right, write comments for the team, and submit.</span>
+        <span className="jk-step">3</span> <span><strong>Score it</strong> below the entry, write comments for the team, and submit.</span>
       </li>
     </ol>
   );
@@ -173,6 +177,7 @@ function Steps() {
 export function JudgePreview({ submissionId, store, back }: { submissionId: string; store: Firestore; back: React.ReactNode }) {
   return (
     <Shell judge="Preview for chairs">
+      <TaskBar index={0} count={0} canReport={false} onReport={() => {}} />
       <div className="jk-wrap jk-preview-note" role="note">
         <strong>Preview of {submissionId} as judges see it.</strong> The review form does not save or submit. {back}
       </div>
@@ -209,16 +214,28 @@ function Shell({ children, judge }: { children: React.ReactNode; judge?: string 
 }
 
 const SaveContext = { set: (_: string) => {} };
+/** The review form reports its progress to the task bar, which stays in view while the judge scrolls. */
+const ProgressContext = { set: (_: { done: number; total: number } | null) => {} };
 
-function TaskBar({ index, count, deadline, canReport, onReport, next }: { index: number; count: number; deadline: string; canReport: boolean; onReport: () => void; next?: OtherTask }) {
+function TaskBar({ index, count, deadline, canReport, onReport, next }: { index: number; count: number; deadline?: string; canReport: boolean; onReport: () => void; next?: OtherTask }) {
   const [label, setLabel] = useState('Draft saves automatically');
+  const [prog, setProg] = useState<{ done: number; total: number } | null>(null);
   SaveContext.set = setLabel;
+  ProgressContext.set = setProg;
   return (
     <div className="jk-taskbar">
       <div className="jk-wrap jk-taskbar-in">
         {count > 0 && <span className="jk-strong">Task {index + 1} of {count}</span>}
         {next && <a href={taskPath(next)}>Next task →</a>}
-        <span className="jk-muted">Reviews due {deadline}</span>
+        {deadline && <span className="jk-muted">Reviews due {deadline}</span>}
+        {prog && (
+          <span>
+            <span className="jk-strong">
+              {prog.done} of {prog.total} answered
+            </span>{' '}
+            · <a href="#review-title">Jump to review ↓</a>
+          </span>
+        )}
         {canReport && (
           <span className="jk-taskbar-end">
             <span className="jk-muted" aria-live="polite">
@@ -642,6 +659,7 @@ function ReviewForm({ taskId, onSubmitted, preview = false }: { taskId: string; 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef<Draft | null>(null);
 
+  useEffect(() => () => ProgressContext.set(null), []);
   useEffect(() => {
     if (!preview) return;
     latest.current = EMPTY;
@@ -687,6 +705,12 @@ function ReviewForm({ taskId, onSubmitted, preview = false }: { taskId: string; 
     timer.current = setTimeout(() => save(next), 700);
   }
 
+  useEffect(() => {
+    if (!d) return;
+    const p = progress(d);
+    ProgressContext.set({ done: p.done, total: p.total });
+  }, [d]);
+
   if (!d) return <div className="jk-card">Loading your draft…</div>;
 
   const prog = progress(d);
@@ -714,6 +738,9 @@ function ReviewForm({ taskId, onSubmitted, preview = false }: { taskId: string; 
         </h2>
       </div>
       <div className="jk-form-intro">
+        <p>
+          <a href="#pack-title">↑ Back to the top of the entry</a>
+        </p>
         <p className="jk-muted">
           {INTRO} Open “What 1, 3 and 5 look like” under each criterion for examples.
         </p>
