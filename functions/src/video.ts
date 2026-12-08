@@ -12,7 +12,7 @@
 // submission as `video_copy`, which the pack sync passes to judges; it is
 // used only while `video_copy.forUrl` matches the team's current video URL.
 // Drive videos are already public to anyone with the link, so the copy is
-// served without sign-in, like icons.
+// served without sign-in, like icons, and cached by the Hosting CDN.
 
 import { REGION } from './options.js';
 import { getFirestore, type DocumentData } from 'firebase-admin/firestore';
@@ -25,8 +25,12 @@ import { driveId } from './urlChecks.js';
 
 const ID_RE = /^DX-\d{3,}$/;
 const SHA_RE = /^[0-9a-f]{64}$/;
-/** Largest converted video accepted. 5 minutes at 720p is far below this. */
-export const MAX_VIDEO_BYTES = 1024 * 1024 * 1024;
+/**
+ * Largest converted video accepted. Through Hosting the video is sent whole
+ * (see `video` below), and a function response is capped at 32 MiB; 5 minutes
+ * at 720p is about 10–30 MB. A bigger copy is refused, so judges get the link.
+ */
+export const MAX_VIDEO_BYTES = 30 * 1024 * 1024;
 const MAX_POSTER_BYTES = 5 * 1024 * 1024;
 /** Most bytes sent in one response: the function limit is 32 MiB, and small parts start playing sooner. */
 export const VIDEO_PART = 8 * 1024 * 1024;
@@ -160,13 +164,20 @@ export const video = onRequest({ region: REGION, maxInstances: 20, memory: '256M
   if (!meta) return void res.set('Cache-Control', 'no-store').status(404).end();
   const size = Number(meta.size);
   const type = ext === 'mp4' ? 'video/mp4' : 'image/jpeg';
-  // The URL holds the file's hash, so it never changes. Kept out of the shared
-  // CDN cache: a cached part must never answer a request for another range.
-  res.set({ 'Content-Type': type, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Accept-Ranges': 'bytes' });
+  // Hosting does not pass the Range header on to functions: its CDN fetches
+  // the whole file and answers byte ranges itself (Safari needs them to play,
+  // every browser to seek). So a request without Range gets the whole file,
+  // cacheable for good (the URL holds the file's hash, so it never changes).
+  // Direct calls with a Range header still get parts.
+  res.set({ 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Accept-Ranges': 'bytes', ETag: `"${sha}"` });
 
   let start = 0;
   let end = size - 1;
-  if (ext === 'mp4') {
+  if (!req.headers.range) {
+    if (size > MAX_VIDEO_BYTES + MAX_POSTER_BYTES) return void res.set('Cache-Control', 'no-store').status(404).end();
+    res.set('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
+  } else if (ext === 'mp4') {
+    res.set('Cache-Control', 'private, max-age=86400');
     const part = partFor(req.headers.range, size);
     if (!part) return void res.set('Content-Range', `bytes */${size}`).status(416).end();
     ({ start, end } = part);
@@ -174,6 +185,7 @@ export const video = onRequest({ region: REGION, maxInstances: 20, memory: '256M
   } else if (size > VIDEO_PART) {
     return void res.status(404).end();
   }
+  if (!req.headers.range) res.status(200);
   res.set('Content-Length', String(end - start + 1));
   if (req.method === 'HEAD') return void res.end();
   await new Promise<void>((resolve) => {
