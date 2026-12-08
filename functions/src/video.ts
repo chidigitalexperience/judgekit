@@ -46,6 +46,15 @@ export function driveVideo(url: unknown): string | null {
   }
 }
 
+/** Any Google Drive link, file or folder: a chair can copy a folder's video by hand (audit/video.mjs --file). */
+export function onDrive(url: unknown): boolean {
+  try {
+    return new URL(String(url ?? '').trim()).hostname.toLowerCase() === 'drive.google.com';
+  } catch {
+    return false;
+  }
+}
+
 /** Whether the video workflow should (re)make this submission's copy. */
 export function needsVideoCopy(sub: DocumentData, mode: 'pending' | 'all'): boolean {
   if (!driveVideo(sub.video_url)) return false;
@@ -92,7 +101,7 @@ export const videoQueue = onRequest(OPTS, async (req, res) => {
     .filter((s) => ID_RE.test(s));
   const docs = (await getFirestore().collection('submissions').get()).docs;
   const items = docs
-    .filter((d) => (ids.length ? ids.includes(d.id) && driveVideo(d.get('video_url')) : needsVideoCopy(d.data(), mode)))
+    .filter((d) => (ids.length ? ids.includes(d.id) && onDrive(d.get('video_url')) : needsVideoCopy(d.data(), mode)))
     .map((d) => ({ id: d.id, url: String(d.get('video_url')) }));
   logger.info(`videoQueue: ${items.length} of ${docs.length} (mode ${ids.length ? 'ids' : mode})`);
   res.json({ items });

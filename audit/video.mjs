@@ -14,10 +14,14 @@
 //
 // Env: JUDGEKIT_FUNCTIONS_URL, SNAPSHOT_SECRET, VIDEO_MODE (pending|all),
 //      VIDEO_IDS (optional, comma-separated), SCAN_DOCKER=false to use ffmpeg on PATH.
+//
+// By hand, for a video a chair downloaded (e.g. from a Drive folder link):
+//   node audit/video.mjs --file DX-016=/path/to/video.mov [--file …]
+// converts and uploads those files instead of downloading.
 
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdtemp, mkdir, rm, stat } from 'node:fs/promises';
+import { copyFile, mkdtemp, mkdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -125,14 +129,20 @@ async function sha256(file) {
 }
 
 /** One entry: download, convert, upload. Returns a line for the log. */
-export async function copyVideo(item, { post, docker }) {
-  const file = driveFile(item.url);
-  if (!file) throw new Error('not a Google Drive file link');
+export async function copyVideo(item, { post, docker, localFile }) {
+  const file = localFile ? null : driveFile(item.url);
+  if (!localFile && !file) throw new Error('not a Google Drive file link (a folder? download the video and use --file)');
   const dir = await mkdtemp(join(tmpdir(), 'jk-video-'));
   try {
     await mkdir(join(dir, 'in'));
     await mkdir(join(dir, 'out'));
-    const inBytes = await download(driveDownloadUrl(file), join(dir, 'in', 'source'));
+    let inBytes;
+    if (localFile) {
+      await copyFile(localFile, join(dir, 'in', 'source'));
+      inBytes = (await stat(localFile)).size;
+    } else {
+      inBytes = await download(driveDownloadUrl(file), join(dir, 'in', 'source'));
+    }
     const args = ffmpegArgs('/work/in/source', '/work/out');
     const conv = await ffmpeg(args.video, { dir, docker });
     if (conv.code !== 0) throw new Error(`could not convert the video (ffmpeg exit ${conv.code}${conv.timedOut ? ', timed out' : ''}): ${conv.stderr.trim().split('\n').pop() ?? ''}`);
@@ -173,16 +183,24 @@ function client(base, secret) {
 
 async function main() {
   const api = client(process.env.JUDGEKIT_FUNCTIONS_URL, process.env.SNAPSHOT_SECRET);
+  const local = new Map();
+  const argv = process.argv.slice(2);
+  for (let i = 0; i < argv.length; i++) {
+    const m = argv[i] === '--file' ? /^(DX-\d{3,})=(.+)$/.exec(argv[++i] ?? '') : null;
+    if (!m) throw new Error('usage: node audit/video.mjs [--file DX-001=/path/to/video …]');
+    local.set(m[1], m[2]);
+  }
   const mode = process.env.VIDEO_MODE === 'all' ? 'all' : 'pending';
-  const ids = process.env.VIDEO_IDS?.trim() || undefined;
+  const ids = local.size ? [...local.keys()].join(',') : process.env.VIDEO_IDS?.trim() || undefined;
   const docker = process.env.SCAN_DOCKER !== 'false';
   const { items } = await api.queue(mode, ids);
+  for (const id of local.keys()) if (!items.some((it) => it.id === id)) console.log(`${id}: skipped (no such entry, or its video link is not on Google Drive)`);
   console.log(`video run: ${items.length} Drive video(s) to copy (${ids ? 'by ID' : `mode ${mode}`})`);
   const tally = {};
   await pool(items, 2, async (item) => {
     let status = 'copied';
     try {
-      console.log(`${item.id}: ${await copyVideo(item, { post: api.post, docker })}`);
+      console.log(`${item.id}: ${await copyVideo(item, { post: api.post, docker, localFile: local.get(item.id) })}`);
     } catch (err) {
       status = 'errored';
       const msg = scrub(err.message).slice(0, 300);

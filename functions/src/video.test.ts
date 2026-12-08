@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { driveVideo, needsVideoCopy, partFor, VIDEO_PART } from './video.js';
+import { driveVideo, needsVideoCopy, onDrive, partFor, VIDEO_PART } from './video.js';
 
 const DRIVE = 'https://drive.google.com/file/d/abcDEF123_-x/view?usp=sharing';
 
@@ -31,6 +31,10 @@ describe('needsVideoCopy', () => {
     expect(driveVideo(DRIVE)).toBe('abcDEF123_-x');
     expect(driveVideo('https://drive.google.com/open?id=xyz')).toBe('xyz');
     expect(needsVideoCopy({ video_url: 'https://youtu.be/x' }, 'all')).toBe(false);
+    // Folders are not copied by the workflow, but a chair can copy one by ID.
+    expect(needsVideoCopy({ video_url: 'https://drive.google.com/drive/folders/abc' }, 'all')).toBe(false);
+    expect(onDrive('https://drive.google.com/drive/folders/abc')).toBe(true);
+    expect(onDrive('https://youtu.be/x')).toBe(false);
   });
   it('copies when missing, made for another URL, or errored', () => {
     expect(needsVideoCopy({ video_url: DRIVE }, 'pending')).toBe(true);
