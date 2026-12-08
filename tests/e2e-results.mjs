@@ -234,4 +234,31 @@ assert.equal(ok(await call('previewResult', { id: 'DX-302' }, chair)).decision, 
 assert.equal((await get('results/DX-302')).lastOpenedAt, seen);
 console.log('ok   preview: chairs only, leaves lastOpenedAt alone');
 
+// 12. Re-check on the latest commit: chairs only, accepted only; keeps the prototype's audit once.
+await patch('submissions/DX-301', { pinnedSha: 'a'.repeat(40) });
+await put('audits/DX-301', { scan: { status: 'warning', sha: 'a'.repeat(40), ranAt: '2026-12-06T00:00:00.000Z', checks: { licence: { status: 'warning', detail: 'No licence' } } } });
+refused(await call('recheckEntry', { id: 'DX-301' }), /Chairs only/);
+refused(await call('recheckEntry', { id: 'DX-302' }, chair), /accepted/);
+ok(await call('recheckEntry', { id: 'DX-301' }, chair));
+const r301 = await get('submissions/DX-301');
+assert.equal(r301.pinnedSha, undefined, 'unpinned');
+assert.ok(r301.previousPins.some((p) => p.pinnedSha === 'a'.repeat(40) && p.why === 'recheck'), 'old pin kept');
+let rc = (await get('results/DX-301')).recheck;
+assert.equal(rc.prototype.scan.checks.licence.status, 'warning');
+assert.equal(rc.fromSha, 'a'.repeat(40));
+const a301 = await get('audits/DX-301');
+assert.ok(a301.scan.wanted && a301.ai.wanted && a301.live.wanted, 'all three runs asked for');
+assert.equal(a301.scan.checks.licence.status, 'warning', 'old result kept until the re-run');
+refused(await call('recheckEntry', { id: 'DX-301' }, chair), /Already waiting/);
+await patch('submissions/DX-301', { pinnedSha: 'b'.repeat(40) });
+await patch('audits/DX-301', { scan: { status: 'passed', sha: 'b'.repeat(40), ranAt: new Date().toISOString(), checks: {} } });
+ok(await call('recheckEntry', { id: 'DX-301' }, chair));
+rc = (await get('results/DX-301')).recheck;
+assert.equal(rc.prototype.sha, 'a'.repeat(40), 'prototype audit kept from the first re-check');
+assert.equal(rc.fromSha, 'b'.repeat(40));
+assert.equal(rc.count, 2);
+const page301 = JSON.stringify(ok(await call('openResult', { token: tok('DX-301') })));
+for (const word of ['recheck', 'prototype', 'No licence', 'previousPins']) assert.ok(!page301.includes(word), `team page leaks ${word}`);
+console.log('ok   re-check: chairs only, accepted only, old pin and prototype audit kept, runs queued');
+
 console.log('\nresults e2e passed');

@@ -6,6 +6,9 @@ import { flagged, type Planned } from './planned';
 export type Suggestion = { key: string; text: string; why: string };
 
 type Check = { status?: string; detail?: string } | undefined;
+/** A key from the item's own words, so the same finding matches across audit runs. */
+const norm = (s: unknown) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 80);
+
 const warned = (c: Check) => c?.status === 'warning' || c?.status === 'failed';
 
 const PROGRAMME_OK_SOURCE = ['official_feed'];
@@ -20,13 +23,13 @@ const PDF_OK = ['none', 'links_only'];
 export function checklistSuggestions(sub: Record<string, any>, audit: Record<string, any> | null | undefined): Suggestion[] {
   const out: Suggestion[] = [];
   const r = audit?.ai?.report;
-  (r?.functional_vs_mocked?.mocked ?? []).forEach((m: string, i: number) =>
-    out.push({ key: `mocked-${i}`, text: `Make this work for real: ${m}`, why: 'Simulated in the prototype (AI pass). Accepted apps must be fully working at CHI.' }),
+  (r?.functional_vs_mocked?.mocked ?? []).forEach((m: string) =>
+    out.push({ key: `mocked:${norm(m)}`, text: `Make this work for real: ${m}`, why: 'Simulated in the prototype (AI pass). Accepted apps must be fully working at CHI.' }),
   );
-  (r?.planned_beyond_prototype ?? []).forEach((p: Planned, i: number) => {
+  (r?.planned_beyond_prototype ?? []).forEach((p: Planned) => {
     if (flagged(p))
       out.push({
-        key: `planned-${i}`,
+        key: `planned:${norm(p.change)}`,
         text: `Update your personal data statement to cover: ${p.change} (adds ${p.data_added.join(', ')})`,
         why: "A planned change adds personal data your statement does not fully cover (AI pass).",
       });
@@ -45,18 +48,18 @@ export function checklistSuggestions(sub: Record<string, any>, audit: Record<str
   if (warned(sub.checks?.icon)) out.push({ key: 'icon', text: 'Upload a square PNG icon, at least 512 × 512, in the icon section below.', why: sub.checks?.icon?.detail ?? 'Icon check.' });
 
   // AI pass: data, keys, reviewer-aimed text, items worth checking.
-  (r?.personal_data ?? []).forEach((p: { data: string; declared: string; sent_to?: string[] }, i: number) => {
+  (r?.personal_data ?? []).forEach((p: { data: string; declared: string; sent_to?: string[] }) => {
     if (p.declared === 'no')
-      out.push({ key: `undeclared-${i}`, text: `Add to your personal data statement: ${p.data}${p.sent_to?.length ? ` (sent to ${p.sent_to.join(', ')})` : ''}, or stop collecting it.`, why: "The app handles this personal data but the team's statement does not mention it (AI pass)." });
+      out.push({ key: `undeclared:${norm(p.data)}`, text: `Add to your personal data statement: ${p.data}${p.sent_to?.length ? ` (sent to ${p.sent_to.join(', ')})` : ''}, or stop collecting it.`, why: "The app handles this personal data but the team's statement does not mention it (AI pass)." });
   });
-  (r?.ai_components ?? []).forEach((a: { service: string; key_location: string }, i: number) => {
+  (r?.ai_components ?? []).forEach((a: { service: string; key_location: string }) => {
     if (a.key_location === 'client')
-      out.push({ key: `aikey-${i}`, text: `Move the ${a.service} key out of the app's own code to a server, and rotate it.`, why: 'An AI service key is shipped to the browser or device, where anyone can read it (AI pass).' });
+      out.push({ key: `aikey:${norm(a.service)}`, text: `Move the ${a.service} key out of the app's own code to a server, and rotate it.`, why: 'An AI service key is shipped to the browser or device, where anyone can read it (AI pass).' });
   });
   if ((r?.injection_attempts ?? []).length)
     out.push({ key: 'injection', text: 'Remove text addressed to AI reviewers from your repository.', why: `${r.injection_attempts.length} place(s) with instructions aimed at AI tools (AI pass).` });
-  (r?.worth_checking ?? []).forEach((w: { summary: string; kind?: string }, i: number) =>
-    out.push({ key: `worth-${i}`, text: w.summary, why: `Flagged as worth checking${w.kind ? ` (${w.kind})` : ''} by the AI pass. Reword as a change for the team, or skip it.` }),
+  (r?.worth_checking ?? []).forEach((w: { summary: string; kind?: string }) =>
+    out.push({ key: `worth:${norm(w.summary)}`, text: w.summary, why: `Flagged as worth checking${w.kind ? ` (${w.kind})` : ''} by the AI pass. Reword as a change for the team, or skip it.` }),
   );
 
   // Live app: trackers, accessibility, security headers.
@@ -85,7 +88,9 @@ export function checklistSuggestions(sub: Record<string, any>, audit: Record<str
   }
   const override = String(sub.hurdles?.override?.note ?? '').trim();
   if (override) out.push({ key: 'hurdle-override', text: override, why: 'Override note from hurdle review. Reword as a change for the team, or skip it.' });
-  return out;
+  // The same finding can come from two places (e.g. two mocked items reading alike): keep the first.
+  const seen = new Set<string>();
+  return out.filter((x) => !seen.has(x.key) && seen.add(x.key));
 }
 
 const HURDLE_LABEL = [
@@ -93,6 +98,99 @@ const HURDLE_LABEL = [
   ['security', 'Security'],
   ['data_protection', 'Data protection'],
 ] as const;
+
+// ---------------------------------------------------------------- re-check
+
+export type RunKind = 'scan' | 'ai' | 'live';
+
+/** Which audit run each suggestion comes from: 'current' for the submission's own checks (icon, video), 'chair' for hurdle notes. */
+export function suggestionRun(key: string): RunKind | 'current' | 'chair' {
+  const family = key.split(':')[0];
+  if (['mocked', 'planned', 'programme', 'pdfs', 'undeclared', 'aikey', 'injection', 'worth'].includes(family)) return 'ai';
+  if (['licence', 'secrets', 'deps', 'code'].includes(family)) return 'scan';
+  if (['trackers', 'axe', 'https', 'headers'].includes(family)) return 'live';
+  if (family.startsWith('hurdle-')) return 'chair';
+  return 'current'; // icon and video: the intake checks, re-run whenever the team changes them
+}
+
+/** Per-item findings from the AI pass, matched by their wording: a reworded finding reads as gone. */
+const WORDED = ['mocked', 'planned', 'undeclared', 'aikey', 'worth'];
+
+export type Recheck = {
+  at: string;
+  fromSha: string;
+  prototype?: {
+    sha?: string;
+    scan?: { checks?: unknown } | null;
+    ai?: { report?: unknown } | null;
+    live?: { summary?: unknown } | null;
+    checks?: unknown;
+    video_copy?: unknown;
+    hurdles?: unknown;
+  };
+};
+
+export type RunState = 'waiting' | 'running' | 'errored' | 'done';
+export type Badge = { state: 'still' | 'gone' | 'waiting' | 'chair'; label: string };
+
+type Job = { status?: string; ranAt?: string; sha?: string; wanted?: boolean } | undefined;
+
+/** Where each run is since the re-check started. Scan and AI must also be on the new pin. */
+export function runState(kind: RunKind, job: Job, recheck: Recheck, pinnedSha: string | undefined): RunState {
+  if (!job?.ranAt || job.ranAt <= recheck.at) return job?.status === 'running' ? 'running' : 'waiting';
+  if (job.status === 'running') return 'running';
+  if (job.status === 'errored') return 'errored';
+  if (kind !== 'live' && (!pinnedSha || job.sha !== pinnedSha)) return 'waiting';
+  return 'done';
+}
+
+/**
+ * After a re-check: for each audit item on the checklist, whether the new
+ * runs still flag it, and the flags the prototype did not have.
+ */
+export function compareRecheck(
+  sub: Record<string, any>,
+  audit: Record<string, any> | null | undefined,
+  recheck: Recheck,
+  items: { id: string; source?: string }[],
+) {
+  const runs = {
+    scan: runState('scan', audit?.scan, recheck, sub.pinnedSha),
+    ai: runState('ai', audit?.ai, recheck, sub.pinnedSha),
+    live: runState('live', audit?.live, recheck, sub.pinnedSha),
+  };
+  const ready = (run: ReturnType<typeof suggestionRun>) => run === 'current' || (run !== 'chair' && runs[run] === 'done');
+  const now = checklistSuggestions(sub, audit);
+  const nowKeys = new Set(now.map((s) => s.key));
+
+  const badges: Record<string, Badge> = {};
+  for (const it of items) {
+    const src = it.source ?? '';
+    if (src === 'chairs') badges[it.id] = { state: 'chair', label: 'Yours to judge' };
+    if (!src.startsWith('audit:')) continue;
+    const key = src.slice(6);
+    const run = suggestionRun(key);
+    if (run === 'chair') badges[it.id] = { state: 'chair', label: 'Yours to judge' };
+    else if (!ready(run)) badges[it.id] = { state: 'waiting', label: `Waiting for the ${RUN_LABEL[run as RunKind]}` };
+    else if (nowKeys.has(key)) badges[it.id] = { state: 'still', label: 'Still flagged' };
+    else badges[it.id] = { state: 'gone', label: WORDED.includes(key.split(':')[0]) ? 'Not in the new AI pass (check its wording below)' : 'No longer flagged' };
+  }
+
+  const p = recheck.prototype;
+  const before = p
+    ? new Set(checklistSuggestions({ checks: p.checks, video_copy: p.video_copy, hurdles: p.hurdles }, { scan: p.scan ?? undefined, ai: p.ai ?? undefined, live: p.live ?? undefined }).map((s) => s.key))
+    : null;
+  const used = new Set(items.map((i) => i.source));
+  const fresh = before
+    ? now.filter((s) => {
+        const run = suggestionRun(s.key);
+        return run !== 'chair' && run !== 'current' && ready(run) && !before.has(s.key) && !used.has(`audit:${s.key}`);
+      })
+    : [];
+  return { runs, badges, fresh };
+}
+
+export const RUN_LABEL: Record<RunKind, string> = { scan: 'code scan', ai: 'AI pass', live: 'live-app check' };
 
 export type ResultsSettings = { siteUrl: string; fromAddress: string; signature: string; due: string };
 

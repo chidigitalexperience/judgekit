@@ -2,11 +2,11 @@ import { Fragment, useEffect, useState } from 'react';
 import { addDoc, collection, collectionGroup, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, updateDoc, type DocumentData } from 'firebase/firestore';
 import { Link } from 'react-router';
 import { auth, db } from '../firebase';
-import { answerWindow, createResultLinks, previewResult, reviewChange } from './callables';
+import { answerWindow, createResultLinks, previewResult, recheckEntry, reviewChange } from './callables';
 import { Copy } from './Copy';
 import { DEFAULT_SETTINGS } from './emails';
 import { ExtLink } from './ExtLink';
-import { DEFAULT_CONSENT, DELIVERY_LABEL, FIELD_LABEL, checklistSuggestions, resultEmail } from './results';
+import { DEFAULT_CONSENT, DELIVERY_LABEL, FIELD_LABEL, RUN_LABEL, checklistSuggestions, compareRecheck, resultEmail, type Recheck, type RunKind } from './results';
 import { useCollection, useDoc, type Row } from './useCollection';
 import { AppIcon } from '../AppIcon';
 import { TeamPage, type TeamView } from '../results/TeamPage';
@@ -345,8 +345,9 @@ function Entry({ sub, result, link, changes, items, requests, reviews, judgeName
       {accepted && result?.tokenHash && (
         <>
           <Changes sub={sub} changes={changes} run={run} />
+          <RecheckPanel sub={sub} audit={audit} recheck={result.recheck as Recheck | undefined} run={run} />
           <div className="results-checklist">
-            <Checklist sub={sub} audit={audit} items={items} />
+            <Checklist sub={sub} audit={audit} items={items} recheck={result.recheck as Recheck | undefined} />
             <JudgesNotes reviews={reviews} judgeName={judgeName} />
           </div>
           <Requests sub={sub} requests={requests} run={run} />
@@ -453,12 +454,56 @@ function Changes({ sub, changes, run }: { sub: Sub; changes: GroupRow[]; run: En
 
 const ITEM_LABEL: Record<string, string> = { open: 'To do', done: 'Marked done by the team', confirmed: 'Confirmed', returned: 'Sent back' };
 
-function Checklist({ sub, audit, items }: { sub: Sub; audit: DocumentData | null | undefined; items: GroupRow[] }) {
+const RECHECK_TAG: Record<string, string> = { still: 'warning', gone: 'passed', waiting: 'running', chair: '' };
+const RUN_STATE: Record<string, string> = { waiting: 'waiting', running: 'running', errored: 'failed: run it again', done: 'done' };
+
+/** Re-run the audit on the team's latest commit, and where each run has got to. */
+function RecheckPanel({ sub, audit, recheck, run }: { sub: Sub; audit: DocumentData | null | undefined; recheck: Recheck | undefined; run: EntryProps['run'] }) {
+  const cmp = recheck && audit !== undefined ? compareRecheck(sub, audit, recheck, []) : null;
+  const pinned = typeof sub.pinnedSha === 'string' ? sub.pinnedSha : null;
+  const live = sub.delivery !== 'store';
+  return (
+    <section>
+      <h3>Re-check on the latest commit</h3>
+      <p className="small">
+        The audit ran on the prototype ({String(recheck?.prototype?.sha ?? pinned ?? '').slice(0, 7) || 'not pinned'}). Re-checking pins the repository's current commit and runs the code scan, the AI pass{live ? ' and the live-app check' : ''} again. Each audit item on the checklist then shows whether it is still flagged, and anything new is listed under the checklist.
+      </p>
+      {recheck && (
+        <p className="small">
+          Last re-check {fmt(recheck.at)} (from {recheck.fromSha.slice(0, 7)}).{' '}
+          {pinned ? <>Now pinned at {pinned.slice(0, 7)}{pinned === recheck.fromSha ? ': no new commits since' : ''}.</> : <strong>Waiting for the snapshot: run Actions &gt; snapshot (pending mode).</strong>}{' '}
+          {cmp &&
+            (['scan', 'ai', 'live'] as RunKind[])
+              .filter((k) => k !== 'live' || live)
+              .map((k) => `${RUN_LABEL[k]}: ${RUN_STATE[cmp.runs[k]]}`)
+              .join(' · ')}
+        </p>
+      )}
+      {recheck && cmp && (cmp.runs.scan !== 'done' || cmp.runs.ai !== 'done') && pinned && (
+        <p className="small">Next: run Actions &gt; scan, then the AI pass (npm run audit), each in pending mode{live ? '; the live-app check runs with Actions > scan' : ''}.</p>
+      )}
+      <button
+        disabled={!pinned}
+        title={pinned ? undefined : 'Waiting for the snapshot to pin the latest commit'}
+        onClick={() =>
+          confirm(`Re-check ${sub.id} on the latest commit of its repository? The current pin is kept in the history.`) &&
+          void run('Re-check queued: run the snapshot workflow, then the scan workflow and the AI pass.', () => recheckEntry({ id: sub.id }))
+        }
+      >
+        Re-check on the latest commit
+      </button>
+    </section>
+  );
+}
+
+function Checklist({ sub, audit, items, recheck }: { sub: Sub; audit: DocumentData | null | undefined; items: GroupRow[]; recheck: Recheck | undefined }) {
   const [text, setText] = useState('');
   const [notes, setNotes] = useState<Record<string, string>>({});
   const sorted = [...items].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
   const used = new Set(items.map((i) => i.source));
-  const suggestions = audit === undefined ? [] : checklistSuggestions(sub, audit).filter((s) => !used.has(`audit:${s.key}`));
+  const cmp = recheck && audit !== undefined ? compareRecheck(sub, audit, recheck, items) : null;
+  const freshKeys = new Set(cmp?.fresh.map((s) => s.key));
+  const suggestions = audit === undefined ? [] : checklistSuggestions(sub, audit).filter((s) => !used.has(`audit:${s.key}`) && !freshKeys.has(s.key));
   const col = collection(db, `results/${sub.id}/items`);
   const nextOrder = (sorted.at(-1)?.order ?? 0) + 1;
   const add = (t: string, source: string, why: string | null = null) =>
@@ -475,7 +520,9 @@ function Checklist({ sub, audit, items }: { sub: Sub; audit: DocumentData | null
             <li key={i.id} className="review-card" style={{ marginBottom: '0.5rem' }}>
               <div className="page-head">
                 <EditableText value={i.text} onSave={(t) => set(i.id, { text: t })} />
-                <span className="small">{ITEM_LABEL[i.status] ?? i.status}</span>
+                <span className="small">
+                  {cmp?.badges[i.id] && <span className={`tag ${RECHECK_TAG[cmp.badges[i.id].state]}`}>{cmp.badges[i.id].label}</span>} {ITEM_LABEL[i.status] ?? i.status}
+                </span>
               </div>
               {i.why && <p className="small">Why: {i.why}</p>}
               {i.teamNote && (
@@ -507,6 +554,20 @@ function Checklist({ sub, audit, items }: { sub: Sub; audit: DocumentData | null
             </li>
           ))}
         </ol>
+      )}
+      {cmp && cmp.fresh.length > 0 && (
+        <>
+          <p className="small">
+            <strong>New since the prototype</strong> (flagged by the re-check, not by the original audit):
+          </p>
+          <ul>
+            {cmp.fresh.map((s) => (
+              <li key={s.key}>
+                {s.text} <span className="small">({s.why})</span> <button onClick={() => void add(s.text, `audit:${s.key}`, s.why)}>Add</button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {suggestions.length > 0 && (
         <>

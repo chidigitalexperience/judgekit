@@ -63,3 +63,4 @@ export const createResultLinks = httpsCallable<Record<string, never>, { created:
 export const reviewChange = httpsCallable<{ id: string; field: string; approve: boolean; note?: string }, { ok: true; needsVersionApproval: boolean }>(functions, 'reviewChange');
 export const answerWindow = httpsCallable<{ id: string; requestId: string; grant: boolean; hours?: number; note?: string }, { ok: true; until?: string }>(functions, 'answerWindow');
 export const previewResult = httpsCallable<{ id: string }, Record<string, unknown>>(functions, 'previewResult');
+export const recheckEntry = httpsCallable<{ id: string }, { ok: boolean; fromSha: string; at: string }>(functions, 'recheckEntry');

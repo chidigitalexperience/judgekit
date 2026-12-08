@@ -15,4 +15,4 @@ export {
   monitorQueue, ingestMonitor, showcaseStatus, startFreeze, endFreeze, openFixWindow, closeFixWindow,
   approveVersion, putBack, setMonitorMode, pullApp, restoreApp,
 } from './showcase.js';
-export { openResult, saveDetails, uploadImage, markItem, requestWindow, teamFile, createResultLinks, reviewChange, answerWindow, previewResult } from './results.js';
+export { openResult, saveDetails, uploadImage, markItem, requestWindow, teamFile, createResultLinks, reviewChange, answerWindow, previewResult, recheckEntry } from './results.js';

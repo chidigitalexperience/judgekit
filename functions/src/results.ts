@@ -397,3 +397,55 @@ export const previewResult = onCall(CHAIR, async (req) => {
   if (!l.result.tokenHash) throw new HttpsError('failed-precondition', 'Create the link first');
   return { id, ...resultView(l.input), visible: visible(l.config, l.result, l.sub) };
 });
+
+/**
+ * Re-check an accepted entry on the team's latest commit. Keeps a copy of
+ * the prototype's audit the first time (for "new since the prototype"),
+ * unpins the submission so the next snapshot run pins the repository's
+ * current HEAD, and asks for the scan, AI pass and live check again. Scan
+ * and AI jobs wait in their queues until the new pin exists.
+ */
+export const recheckEntry = onCall(CHAIR, async (req) => {
+  const chair = await assertChair(req);
+  const id = idOf(req.data);
+  const db = getFirestore();
+  const subRef = db.doc(`submissions/${id}`);
+  const resRef = db.doc(`results/${id}`);
+  const auditRef = db.doc(`audits/${id}`);
+  const at = new Date().toISOString();
+  const fromSha = await db.runTransaction(async (tx) => {
+    const [sub, res, audit] = await Promise.all([tx.get(subRef), tx.get(resRef), tx.get(auditRef)]);
+    const s = sub.data();
+    if (!s) throw new HttpsError('not-found', 'No such entry');
+    if (!isAccepted(s)) throw new HttpsError('failed-precondition', 'Only accepted entries are re-checked');
+    if (!res.exists) throw new HttpsError('failed-precondition', 'Create the link first');
+    if (!s.pinnedSha) throw new HttpsError('failed-precondition', 'Already waiting for the snapshot to pin the latest commit');
+    const a = audit.data() ?? {};
+    const r = res.data() ?? {};
+    const update: Record<string, unknown> = { 'recheck.at': at, 'recheck.by': chair, 'recheck.fromSha': s.pinnedSha, 'recheck.count': FieldValue.increment(1) };
+    // The prototype's audit, kept once: later re-checks compare against it too.
+    if (!r.recheck?.prototype)
+      update['recheck.prototype'] = {
+        sha: s.pinnedSha,
+        at,
+        scan: a.scan ? { checks: a.scan.checks ?? null, sha: a.scan.sha ?? null, ranAt: a.scan.ranAt ?? null } : null,
+        ai: a.ai ? { report: a.ai.report ?? null, sha: a.ai.sha ?? null, ranAt: a.ai.ranAt ?? null } : null,
+        live: a.live ? { summary: a.live.summary ?? null, ranAt: a.live.ranAt ?? null } : null,
+        checks: s.checks ?? null,
+        video_copy: s.video_copy ?? null,
+        hurdles: s.hurdles ?? null,
+      };
+    tx.update(resRef, update);
+    tx.update(subRef, {
+      previousPins: FieldValue.arrayUnion({ repo_url: s.repo_url ?? null, pinnedSha: s.pinnedSha, at, why: 'recheck' }),
+      pinnedSha: FieldValue.delete(),
+      snapshot: FieldValue.delete(),
+      repin: FieldValue.delete(),
+    });
+    const wanted = (k: string) => ({ ...(a[k] ?? {}), wanted: true, requestedBy: chair, requestedAt: at });
+    tx.set(auditRef, { scan: wanted('scan'), ai: wanted('ai'), live: wanted('live') }, { merge: true });
+    return s.pinnedSha as string;
+  });
+  logger.info(`recheckEntry ${id} by ${chair}: unpinned ${fromSha}`);
+  return { ok: true, fromSha, at };
+});
