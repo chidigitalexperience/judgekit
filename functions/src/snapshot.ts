@@ -1,14 +1,19 @@
 // Snapshot endpoints, called only by the GitHub Actions snapshot workflow
 // with the shared SNAPSHOT_SECRET.
 //
-//   GET  snapshotList?mode=pending|all  -> { submissions: [{ id, repoUrl }] }
+//   GET  snapshotList?mode=pending|all|repin  -> { submissions: [{ id, repoUrl, sha? }] }
+//        sha: archive exactly this commit (one a chair approved during the
+//        showcase freeze, see showcase.ts), not the repository's HEAD.
+//        mode=repin lists only those.
 //   POST ingestSnapshot { action: 'result' | 'uploaded' | 'uploadFailed', ... }
 //
 // Data written:
 //   submissions/{id}.snapshot          latest snapshot run (status, SHA, archive)
 //   submissions/{id}.pinnedSha         first archived SHA: the reference commit.
 //                                      Never moved by a later run; re-pinning is
-//                                      a separate chair action (milestone 4).
+//                                      a chair action (approveVersion in
+//                                      showcase.ts), which sets repin until
+//                                      that commit is archived.
 //   submissions/{id}/runs/snapshot-{runId}   run history, one doc per run
 //   Storage snapshots/{id}/{sha}.tar.gz      source archive
 
@@ -55,7 +60,12 @@ export function archivePath(id: string, sha: string) {
 }
 
 /** Which submissions a run should cover. */
-export function needsSnapshot(doc: { pinnedSha?: string; snapshot?: Partial<Snapshot> }, mode: 'pending' | 'all') {
+export function needsSnapshot(
+  doc: { pinnedSha?: string; snapshot?: Partial<Snapshot>; repin?: { sha?: string } | null },
+  mode: 'pending' | 'all' | 'repin',
+) {
+  if (doc.repin?.sha) return true;
+  if (mode === 'repin') return false;
   if (mode === 'all') return true;
   return !doc.pinnedSha || doc.snapshot?.status !== 'passed' || !doc.snapshot?.archive?.uploaded;
 }
@@ -75,11 +85,11 @@ function guard(req: Request, res: Response, method: 'GET' | 'POST'): boolean {
 
 export const snapshotList = onRequest({ region: REGION, secrets: [SNAPSHOT_SECRET], invoker: 'public' }, async (req, res) => {
   if (!guard(req, res, 'GET')) return;
-  const mode = req.query.mode === 'all' ? 'all' : 'pending';
-  const snap = await getFirestore().collection('submissions').select('repo_url', 'pinnedSha', 'snapshot', 'withdrawn').get();
+  const mode = req.query.mode === 'all' ? 'all' : req.query.mode === 'repin' ? 'repin' : 'pending';
+  const snap = await getFirestore().collection('submissions').select('repo_url', 'pinnedSha', 'snapshot', 'withdrawn', 'repin').get();
   const submissions = snap.docs
     .filter((d) => !d.get('withdrawn') && needsSnapshot(d.data(), mode))
-    .map((d) => ({ id: d.id, repoUrl: String(d.get('repo_url') ?? '') }))
+    .map((d) => (d.get('repin.sha') ? { id: d.id, repoUrl: String(d.get('repo_url') ?? ''), sha: String(d.get('repin.sha')) } : { id: d.id, repoUrl: String(d.get('repo_url') ?? '') }))
     .sort((a, b) => a.id.localeCompare(b.id));
   logger.info(`snapshotList: ${submissions.length} of ${snap.size} (mode ${mode})`);
   res.json({ submissions });
@@ -207,6 +217,8 @@ async function recordResult(
       update.pinnedAt = snapshot.readAt ?? FieldValue.serverTimestamp();
       update.pinnedRunId = runId;
     }
+    // A commit a chair approved is now archived.
+    if (status === 'passed' && archivedSha && sub.get('repin.sha') === archivedSha) update.repin = FieldValue.delete();
     tx.update(subRef, update);
   });
 

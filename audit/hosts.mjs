@@ -1,6 +1,7 @@
 // Host helpers for the live-app job: public-address check, first-party
 // "site" of a host, and known analytics / tracking hosts.
 
+import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 
 const V4_BLOCKS = [
@@ -61,4 +62,14 @@ const TRACKERS = [
 export function isTracker(host) {
   const h = String(host).toLowerCase();
   return TRACKERS.some((t) => h === t || h.endsWith(`.${t}`));
+}
+
+/** Refuse anything but http(s) to public addresses (allowPrivate: local testing only). */
+export async function assertPublicUrl(url, allowPrivate = false) {
+  const u = new URL(url);
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('not an http(s) URL');
+  if (allowPrivate) return;
+  const host = u.hostname.replace(/^\[|\]$/g, '');
+  const addrs = isIP(host) ? [host] : (await lookup(host, { all: true })).map((a) => a.address);
+  if (!addrs.length || !addrs.every(isPublicAddress)) throw new Error('app address is not public');
 }

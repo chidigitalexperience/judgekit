@@ -119,4 +119,26 @@ assert.equal(again.snapshot.archive.uploaded, true);
 assert.equal((await snapshotRuns('DX-001')).length, 2);
 console.log('ok   "all" re-run keeps the pin, adds run history, reuses stored archive');
 
+// 5. A commit a chair approved during the showcase freeze (approveVersion re-pins
+//    and sets repin): mode repin archives exactly that commit, not HEAD.
+const APPROVED = '553c2077f0edc3d5dc5d17262f6aa498e69d6f8e'; // an older commit of octocat/Hello-World
+const r5 = await fetch(`${FS}/submissions/DX-004?updateMask.fieldPaths=pinnedSha&updateMask.fieldPaths=repin`, {
+  method: 'PATCH',
+  headers: { ...owner, 'content-type': 'application/json' },
+  body: JSON.stringify({ fields: { pinnedSha: { stringValue: APPROVED }, repin: { mapValue: { fields: { sha: { stringValue: APPROVED } } } } } }),
+});
+assert.equal(r5.status, 200, await r5.text());
+const repinList = await (await fetch(`${FN}/snapshotList?mode=repin`, { headers: { authorization: `Bearer ${SECRET}` } })).json();
+assert.deepEqual(repinList.submissions.map((s) => [s.id, s.sha]), [['DX-004', APPROVED]]);
+out = runSnapshot('repin');
+const s4b = await get('submissions/DX-004');
+assert.equal(s4b.snapshot.status, 'passed');
+assert.equal(s4b.snapshot.archivedSha, APPROVED);
+assert.equal(s4b.pinnedSha, APPROVED);
+assert.equal(s4b.repin, undefined);
+assert.equal(s4b.snapshot.archive.uploaded, true);
+const after5 = await (await fetch(`${FN}/snapshotList?mode=repin`, { headers: { authorization: `Bearer ${SECRET}` } })).json();
+assert.deepEqual(after5.submissions, []);
+console.log('ok   repin mode archives exactly the approved commit, then clears it');
+
 console.log('\nall snapshot e2e checks passed');

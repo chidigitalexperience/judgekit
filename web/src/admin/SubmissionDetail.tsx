@@ -81,6 +81,12 @@ export default function SubmissionDetail() {
         {sub.country ? ` · ${sub.country}` : ''}
         {sub.form_ids?.length > 1 && ` · resubmitted (replaces response ${sub.form_ids.filter((f: string) => f !== sub.form_id).join(', ')})`}
       </p>
+      {sub.outcome === 'accept' && (
+        <p className={sub.pulled || sub.freeze?.hidden ? 'notice error' : 'small'}>
+          Showcase: {sub.pulled ? `taken down by ${sub.pulled.by}: ${sub.pulled.note}` : sub.freeze?.hidden ? 'hidden: changed without approval' : 'listed'}.{' '}
+          <Link to="/admin/showcase">Take down, approve changes or open a fix window on the Showcase page</Link>.
+        </p>
+      )}
       <p className="links-row">
         <ExtLink href={sub.app_url}>Open app ↗</ExtLink>
         {safeHref(sub.video_url) && <ExtLink href={sub.video_url}>Watch video ↗</ExtLink>}

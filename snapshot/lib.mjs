@@ -108,3 +108,32 @@ export async function pool(items, limit, fn) {
   await Promise.all(workers);
   return results;
 }
+
+/**
+ * Environment and -c options for running git on team-supplied URLs: no
+ * prompts, credentials, hooks, system or user config, LFS, or protocols
+ * other than https.
+ */
+export function gitEnv(env = process.env) {
+  return {
+    PATH: env.PATH,
+    HOME: env.HOME,
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_ASKPASS: 'true',
+    SSH_ASKPASS: 'true',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_LFS_SKIP_SMUDGE: '1',
+    GIT_PROTOCOL_FROM_USER: '0',
+    LC_ALL: 'C',
+  };
+}
+export const GIT_SAFE = [
+  '-c', 'core.hooksPath=/dev/null',
+  '-c', 'credential.helper=',
+  '-c', 'protocol.allow=never',
+  '-c', 'protocol.https.allow=always',
+  '-c', 'core.autocrlf=false',
+  '-c', 'fetch.recurseSubmodules=false',
+  '-c', 'http.followRedirects=initial',
+];

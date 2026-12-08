@@ -26,8 +26,21 @@ service cloud.firestore {
     }
 
     // Upload writes submissions from the admin page; ID counter lives in meta.
+    // The showcase fields (freeze, pulled, repin) change only through the
+    // chair functions in showcase.ts, which check and log every change.
+    function showcaseFields() {
+      return ['freeze', 'pulled', 'repin'];
+    }
     match /submissions/{id} {
-      allow read, write: if isAdmin();
+      allow read, delete: if isAdmin();
+      allow create: if isAdmin() && !request.resource.data.keys().hasAny(showcaseFields());
+      allow update: if isAdmin()
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(showcaseFields());
+    }
+    // Showcase change log: written only by functions.
+    match /submissions/{id}/freezeLog/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
     }
     // Snapshot and check run history: written only by functions.
     match /submissions/{id}/runs/{runId} {
@@ -52,6 +65,20 @@ service cloud.firestore {
       allow write: if false;
     }
     match /audits/{id}/runs/{runId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Showcase monitor results and the freeze switch: written only by functions.
+    match /monitor/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /monitor/{id}/checks/{checkId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /config/freeze {
       allow read: if isAdmin();
       allow write: if false;
     }

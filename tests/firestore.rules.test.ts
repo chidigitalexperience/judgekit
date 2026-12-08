@@ -101,6 +101,31 @@ describe('chair on the allowed list', () => {
     await assertFails(setDoc(doc(db, 'taskLinks/t1'), { url: 'x' }));
   });
 
+  it('reads the showcase state but changes it only through functions', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'submissions/DX-003'), { team: 'Gamma', outcome: 'accept', freeze: { hidden: null }, pulled: null });
+      await setDoc(doc(db, 'submissions/DX-003/freezeLog/l1'), { event: 'pulled' });
+      await setDoc(doc(db, 'monitor/DX-003'), { online: true });
+      await setDoc(doc(db, 'monitor/DX-003/checks/r1-1'), { online: true });
+      await setDoc(doc(db, 'config/freeze'), { active: true });
+    });
+    const db = env.authenticatedContext('chair', chair).firestore();
+    for (const p of ['submissions/DX-003/freezeLog/l1', 'monitor/DX-003', 'monitor/DX-003/checks/r1-1', 'config/freeze']) {
+      await assertSucceeds(getDoc(doc(db, p)));
+    }
+    // Other fields of an accepted entry stay editable.
+    await assertSucceeds(updateDoc(doc(db, 'submissions/DX-003'), { team: 'Gamma 2' }));
+    // Taking an app down, putting it back or approving a version is a logged function call.
+    await assertFails(updateDoc(doc(db, 'submissions/DX-003'), { pulled: { by: 'chair@example.org', at: 'now', note: 'x' } }));
+    await assertFails(updateDoc(doc(db, 'submissions/DX-003'), { 'freeze.hidden': { reason: 'chair' } }));
+    await assertFails(updateDoc(doc(db, 'submissions/DX-003'), { repin: { sha: 'a' } }));
+    await assertFails(setDoc(doc(db, 'submissions/DX-004'), { team: 'New', pulled: null }));
+    await assertFails(setDoc(doc(db, 'config/freeze'), { active: false }));
+    await assertFails(setDoc(doc(db, 'monitor/DX-003'), { online: false }));
+    await assertFails(setDoc(doc(db, 'submissions/DX-003/freezeLog/l2'), { event: 'x' }));
+  });
+
   it('cannot yet touch collections from later milestones', async () => {
     const db = env.authenticatedContext('chair', chair).firestore();
     await assertFails(setDoc(doc(db, 'reviews/t1'), { judgeId: 'j1' }));

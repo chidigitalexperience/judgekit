@@ -43,3 +43,17 @@ export const planAssignment = httpsCallable<{ pins?: Pair[]; blocks?: Pair[] }, 
 export const confirmAssignment = httpsCallable<{ pairs: Pair[]; pinned?: Pair[] }, { created: number; refused: (Pair & { why: string })[] }>(functions, 'confirmAssignment');
 export const cancelTask = httpsCallable<{ taskId: string; note?: string }, { ok: boolean }>(functions, 'cancelTask');
 export const reopenReview = httpsCallable<{ taskId: string; note?: string }, { ok: boolean }>(functions, 'reopenReview');
+
+// Showcase: freeze, fix windows, approvals and take-downs (functions/src/showcase.ts).
+export type DeployResult = { dispatched: boolean; error?: string; actionsUrl: string } | null;
+type Listed = { ok: boolean; listed: boolean; deploy: DeployResult };
+export const MONITOR_WORKFLOW_URL = 'https://github.com/chidigitalexperience/judgekit/actions/workflows/monitor.yml';
+export const startFreeze = httpsCallable<{ endsAt?: string | null }, { ok: boolean; waiting: number }>(functions, 'startFreeze');
+export const endFreeze = httpsCallable<Record<string, never>, { ok: boolean }>(functions, 'endFreeze');
+export const openFixWindow = httpsCallable<{ id: string; hours: number; note: string }, { ok: boolean; until: string }>(functions, 'openFixWindow');
+export const closeFixWindow = httpsCallable<{ id: string; note?: string }, { ok: boolean }>(functions, 'closeFixWindow');
+export const approveVersion = httpsCallable<{ id: string; note: string }, Listed & { repinned: string | null }>(functions, 'approveVersion');
+export const putBack = httpsCallable<{ id: string; note: string }, Listed>(functions, 'putBack');
+export const setMonitorMode = httpsCallable<{ id: string; mode: 'full' | 'repo'; note: string }, { ok: boolean }>(functions, 'setMonitorMode');
+export const pullApp = httpsCallable<{ id: string; note: string }, Listed>(functions, 'pullApp');
+export const restoreApp = httpsCallable<{ id: string; note: string }, Listed>(functions, 'restoreApp');

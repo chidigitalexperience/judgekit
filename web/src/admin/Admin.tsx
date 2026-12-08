@@ -12,6 +12,7 @@ import AssignPage from './AssignPage';
 import TrackingPage from './TrackingPage';
 import ScoresPage from './ScoresPage';
 import JudgeView from './JudgeView';
+import ShowcasePage from './ShowcasePage';
 
 type Gate = { state: 'loading' } | { state: 'signedOut' } | { state: 'denied'; email: string } | { state: 'ok'; user: User } | { state: 'error'; message: string };
 
@@ -91,6 +92,7 @@ function AdminPages({ email }: { email: string | null }) {
           <NavLink to="/admin/assign">Assign</NavLink>
           <NavLink to="/admin/tracking">Tracking</NavLink>
           <NavLink to="/admin/scores">Scores</NavLink>
+          <NavLink to="/admin/showcase">Showcase</NavLink>
         </nav>
         <span className="who">
           {email} <button onClick={() => signOut(auth)}>Sign out</button>
@@ -106,6 +108,7 @@ function AdminPages({ email }: { email: string | null }) {
           <Route path="assign" element={<AssignPage />} />
           <Route path="tracking" element={<TrackingPage />} />
           <Route path="scores" element={<ScoresPage />} />
+          <Route path="showcase" element={<ShowcasePage />} />
           <Route path="*" element={<Navigate to="submissions" replace />} />
         </Routes>
       </main>

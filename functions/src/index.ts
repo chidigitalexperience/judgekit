@@ -11,3 +11,7 @@ export { auditQueue, auditArchive, ingestAudit, requestAudit, auditArtifact } fr
 export { planAssignment, confirmAssignment, cancelTask } from './assignment.js';
 export { openTask, startTask, returnTask, submitReview } from './judge.js';
 export { reopenReview } from './reviewsAdmin.js';
+export {
+  monitorQueue, ingestMonitor, showcaseStatus, startFreeze, endFreeze, openFixWindow, closeFixWindow,
+  approveVersion, putBack, setMonitorMode, pullApp, restoreApp,
+} from './showcase.js';

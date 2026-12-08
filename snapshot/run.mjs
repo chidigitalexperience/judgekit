@@ -15,6 +15,7 @@
 // Env: JUDGEKIT_FUNCTIONS_URL  e.g. https://europe-west2-<project>.cloudfunctions.net
 //      SNAPSHOT_SECRET         shared secret (GitHub secret / Secret Manager)
 //      SNAPSHOT_MODE           pending (default: no pinned SHA yet, or last run not passed) | all
+//                              | repin (only commits chairs approved during the showcase freeze)
 //      SNAPSHOT_CONCURRENCY    default 4
 
 import { spawn } from 'node:child_process';
@@ -23,11 +24,11 @@ import { createReadStream } from 'node:fs';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { classifyGitError, normaliseRepoUrl, parseLsRemote, pool, scrubUrls } from './lib.mjs';
+import { GIT_SAFE, classifyGitError, gitEnv, normaliseRepoUrl, parseLsRemote, pool, scrubUrls } from './lib.mjs';
 
 const BASE = (process.env.JUDGEKIT_FUNCTIONS_URL ?? '').replace(/\/$/, '');
 const SECRET = process.env.SNAPSHOT_SECRET ?? '';
-const MODE = process.env.SNAPSHOT_MODE === 'all' ? 'all' : 'pending';
+const MODE = ['all', 'repin'].includes(process.env.SNAPSHOT_MODE) ? process.env.SNAPSHOT_MODE : 'pending';
 const CONCURRENCY = Number(process.env.SNAPSHOT_CONCURRENCY ?? 4) || 4;
 const RUN_ID = process.env.GITHUB_RUN_ID
   ? `gh-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT ?? 1}`
@@ -37,27 +38,8 @@ const MAX_ARCHIVE_BYTES = 2 * 1024 ** 3;
 
 const TIMEOUT = { lsRemote: 60_000, fetch: 600_000, archive: 300_000 };
 
-const GIT_ENV = {
-  PATH: process.env.PATH,
-  HOME: process.env.HOME,
-  GIT_TERMINAL_PROMPT: '0',
-  GIT_ASKPASS: 'true',
-  SSH_ASKPASS: 'true',
-  GIT_CONFIG_NOSYSTEM: '1',
-  GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_LFS_SKIP_SMUDGE: '1',
-  GIT_PROTOCOL_FROM_USER: '0',
-  LC_ALL: 'C',
-};
-const GIT_SAFE = [
-  '-c', 'core.hooksPath=/dev/null',
-  '-c', 'credential.helper=',
-  '-c', 'protocol.allow=never',
-  '-c', 'protocol.https.allow=always',
-  '-c', 'core.autocrlf=false',
-  '-c', 'fetch.recurseSubmodules=false',
-  '-c', 'http.followRedirects=initial',
-];
+// Hardened git (also used by audit/monitor.mjs): see snapshot/lib.mjs.
+const GIT_ENV = gitEnv();
 
 function log(msg) {
   // Defence in depth: never print a URL, whatever the caller passed.
@@ -118,25 +100,33 @@ async function hashFile(file) {
  * Snapshot one repository. Returns a result object; never throws.
  * Errored attempts are retried once, as the spec requires.
  */
-async function snapshotRepo(url, workRoot) {
+async function snapshotRepo(url, workRoot, wantSha) {
   let last;
   for (let attempt = 1; attempt <= 2; attempt++) {
-    last = await snapshotOnce(url, workRoot, attempt);
+    last = await snapshotOnce(url, workRoot, attempt, wantSha);
     if (last.status !== 'errored') break;
   }
   return last;
 }
 
-async function snapshotOnce(url, workRoot, attempt) {
+/**
+ * wantSha: archive exactly this commit (one a chair approved), never HEAD.
+ */
+async function snapshotOnce(url, workRoot, attempt, wantSha) {
   const dir = await mkdtemp(join(workRoot, 'repo-'));
   try {
     const readAt = new Date().toISOString();
-    const ls = await git(['ls-remote', '--symref', url, 'HEAD'], { cwd: dir, timeout: TIMEOUT.lsRemote });
-    if (ls.code !== 0) {
-      return { status: classifyGitError(ls.stderr, ls.timedOut), stage: 'ls-remote', error: ls.stderr.trim() || 'timed out', readAt, attempt };
+    let head;
+    if (wantSha) {
+      head = { sha: wantSha, branch: null };
+    } else {
+      const ls = await git(['ls-remote', '--symref', url, 'HEAD'], { cwd: dir, timeout: TIMEOUT.lsRemote });
+      if (ls.code !== 0) {
+        return { status: classifyGitError(ls.stderr, ls.timedOut), stage: 'ls-remote', error: ls.stderr.trim() || 'timed out', readAt, attempt };
+      }
+      head = parseLsRemote(ls.stdout);
+      if (!head) return { status: 'failed', stage: 'ls-remote', error: 'repository has no HEAD (empty?)', readAt, attempt };
     }
-    const head = parseLsRemote(ls.stdout);
-    if (!head) return { status: 'failed', stage: 'ls-remote', error: 'repository has no HEAD (empty?)', readAt, attempt };
 
     const repo = join(dir, 'r.git');
     let r = await git(['init', '--bare', '--quiet', repo], { cwd: dir, timeout: 30_000 });
@@ -152,6 +142,7 @@ async function snapshotOnce(url, workRoot, attempt) {
     });
     if (r.code !== 0) {
       if (r.timedOut) return { status: 'errored', stage: 'fetch', error: 'timed out', readAt, attempt, sha: head.sha };
+      if (wantSha) return { status: 'failed', stage: 'fetch', error: 'the approved commit could not be fetched', readAt, attempt, sha: head.sha };
       r = await git(['-C', repo, 'fetch', '--quiet', '--depth=1', '--no-tags', '--no-recurse-submodules', url, 'HEAD'], {
         cwd: dir,
         timeout: TIMEOUT.fetch,
@@ -232,8 +223,10 @@ async function main() {
         });
         return;
       }
-      if (!byUrl.has(norm.url)) byUrl.set(norm.url, snapshotRepo(norm.url, workRoot));
-      const result = await byUrl.get(norm.url);
+      // Several submissions can share a repository: one snapshot per URL and commit.
+      const key = `${norm.url}@${s.sha ?? 'HEAD'}`;
+      if (!byUrl.has(key)) byUrl.set(key, snapshotRepo(norm.url, workRoot, s.sha));
+      const result = await byUrl.get(key);
       counts[result.status]++;
 
       const note = [norm.note, result.note].filter(Boolean).join('; ') || undefined;

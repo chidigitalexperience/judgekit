@@ -12,15 +12,13 @@
 //      LIVE_SKIP_LIGHTHOUSE=true  skip Lighthouse (local testing)
 //      LIVE_ALLOW_PRIVATE=true    allow private addresses (local testing only)
 
-import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
 import { api as client, artifactList, logUrl, runId as makeRunId, scrub, uploadArtifacts } from './lib.mjs';
-import { isPublicAddress, isTracker, siteOf } from './hosts.mjs';
+import { assertPublicUrl, isTracker, siteOf } from './hosts.mjs';
 
 const API = client(process.env.JUDGEKIT_FUNCTIONS_URL, process.env.SNAPSHOT_SECRET);
 const MODE = process.env.AUDIT_MODE === 'all' ? 'all' : 'pending';
@@ -31,14 +29,7 @@ const ALLOW_PRIVATE = process.env.LIVE_ALLOW_PRIVATE === 'true' && process.env.G
 const PORT = 9222;
 const HEADERS = ['strict-transport-security', 'content-security-policy', 'x-frame-options', 'x-content-type-options', 'referrer-policy'];
 
-async function assertPublic(url) {
-  const u = new URL(url);
-  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('not an http(s) URL');
-  if (ALLOW_PRIVATE) return;
-  const host = u.hostname.replace(/^\[|\]$/g, '');
-  const addrs = isIP(host) ? [host] : (await lookup(host, { all: true })).map((a) => a.address);
-  if (!addrs.length || !addrs.every(isPublicAddress)) throw new Error('app address is not public');
-}
+const assertPublic = (url) => assertPublicUrl(url, ALLOW_PRIVATE);
 
 async function lighthouse(url) {
   const { default: lh } = await import('lighthouse');

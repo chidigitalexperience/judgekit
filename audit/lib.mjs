@@ -39,6 +39,8 @@ export function api(base, secret) {
   }
   return {
     queue: (kind, mode, ids) => call('GET', `auditQueue?kind=${kind}&mode=${mode}${ids ? `&ids=${encodeURIComponent(ids)}` : ''}`),
+    get: (path) => call('GET', path),
+    postTo: (path, body) => call('POST', path, body),
     post: (body) => call('POST', 'ingestAudit', body),
     /**
      * Download the pinned archive and check its SHA-256. It comes in parts

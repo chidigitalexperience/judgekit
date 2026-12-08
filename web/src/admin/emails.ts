@@ -53,3 +53,48 @@ With thanks,
 ${s.signature}`;
   return { subject, body };
 }
+
+// ---------------------------------------------------------------- showcase
+
+export type ShowcaseEmail = 'window' | 'approved' | 'pulled' | 'hidden' | 'restored';
+export const SHOWCASE_EMAILS: { kind: ShowcaseEmail; label: string }[] = [
+  { kind: 'window', label: 'Fix window open' },
+  { kind: 'approved', label: 'Fix approved' },
+  { kind: 'hidden', label: 'App hidden' },
+  { kind: 'pulled', label: 'App taken down' },
+  { kind: 'restored', label: 'App back on the showcase' },
+];
+
+/** Drafts to the team about their app on the showcase. `detail` is the window end or the reason. */
+export function showcaseEmail(kind: ShowcaseEmail, leadName: string, app: { id: string; name: string }, detail: string, s: JudgingSettings) {
+  const hello = `Dear ${first(leadName || 'team')},`;
+  const sign = `With thanks,\n${s.signature}`;
+  const ref = `${app.name} (${app.id})`;
+  switch (kind) {
+    case 'window':
+      return {
+        subject: `${ref}: you can deploy your fix until ${detail}`,
+        body: `${hello}\n\nThank you for telling us about the bug in ${app.name}. You can deploy your fix now, until ${detail}. Please change only what fixes the bug, and push the same code to your public repository.\n\nOnce it is live, we will check the change and approve it. If the fix is not deployed by then, or we do not approve it, the app is taken off the showcase until we have sorted it out together.\n\n${sign}`,
+      };
+    case 'approved':
+      return {
+        subject: `${ref}: fix approved`,
+        body: `${hello}\n\nWe have checked and approved the new version of ${app.name}. It is the version on the showcase from now on. Please make no further changes without asking us first.\n\n${sign}`,
+      };
+    case 'hidden':
+      return {
+        subject: `${ref} is off the showcase: it changed without approval`,
+        body: `${hello}\n\nOur checks found that ${app.name} changed without our approval, so it has been taken off the showcase for now.\n\nDuring CHI, apps may change only to fix bugs, and only after we agree. If this was a bug fix, reply with what you changed and why, and we will look at it. Otherwise, please go back to the approved version and tell us when it is live.\n\n${sign}`,
+      };
+    case 'pulled':
+      return {
+        subject: `${ref} is off the showcase for now`,
+        body: `${hello}\n\nWe have taken ${app.name} off the showcase while we look into a problem:\n\n${detail}\n\nPlease reply so we can sort it out together. Once it is resolved, we will put the app back.\n\n${sign}`,
+      };
+    case 'restored':
+      return {
+        subject: `${ref} is back on the showcase`,
+        body: `${hello}\n\n${app.name} is back on the showcase. Thank you for your help.\n\n${sign}`,
+      };
+  }
+}
