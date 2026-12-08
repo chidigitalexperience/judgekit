@@ -58,6 +58,13 @@
         }
       },
       {
+        "source": "/videos/**",
+        "function": {
+          "functionId": "video",
+          "region": "europe-west2"
+        }
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

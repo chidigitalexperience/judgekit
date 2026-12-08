@@ -1,0 +1,63 @@
+# Judges' copies of walkthrough videos hosted on Google Drive (audit/video.mjs).
+# YouTube and Vimeo videos are embedded in the judge page instead.
+#
+# Run by hand (Actions > video > Run workflow):
+#   pending  Drive videos with no copy, a copy of an older link, or an error
+#   all      every Drive video again
+#   ids      only these (comma-separated, e.g. DX-001,DX-004)
+#
+# THIS REPOSITORY IS PUBLIC. The list comes from the app at run time; copies go
+# to private Storage through upload URLs from the app. Logs show submission
+# IDs, sizes and lengths only. Nothing is uploaded as an artifact.
+# Videos are converted in a pinned ffmpeg container with no network and the
+# download mounted read-only.
+#
+# Needs:  secret   SNAPSHOT_SECRET          (same value as in Firebase Secret Manager)
+#         variable JUDGEKIT_FUNCTIONS_URL   https://europe-west2-<project-id>.cloudfunctions.net
+
+name: video
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'pending = no copy yet, link changed or errored; all = every Drive video'
+        type: choice
+        options: [pending, all]
+        default: pending
+      ids:
+        description: 'Optional: only these IDs, comma-separated (overrides mode)'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: video
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: audit
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build the ffmpeg image
+        run: docker build --quiet -t judgekit-ffmpeg:1 -f audit/docker/ffmpeg.Dockerfile audit/docker > /dev/null
+
+      - name: Copy Drive videos
+        env:
+          JUDGEKIT_FUNCTIONS_URL: ${{ vars.JUDGEKIT_FUNCTIONS_URL }}
+          SNAPSHOT_SECRET: ${{ secrets.SNAPSHOT_SECRET }}
+          VIDEO_MODE: ${{ inputs.mode }}
+          VIDEO_IDS: ${{ inputs.ids }}
+        run: node audit/video.mjs

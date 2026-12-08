@@ -47,6 +47,8 @@ export const PACK_FIELDS = [
   'audience',
   'app_url',
   'video_url',
+  // Our copy of a Drive video ({ sha, seconds, forUrl, … }); judges play it only while forUrl is still video_url.
+  'video_copy',
   'personal_data',
   'accessibility',
   'ai_components',
@@ -161,6 +163,7 @@ export const onSubmissionWritten = onDocumentWritten(
     if (!after) {
       await packRef.delete();
       await getStorage().bucket().file(iconPath(id)).delete({ ignoreNotFound: true });
+      await getStorage().bucket().deleteFiles({ prefix: `videos/${id}/` }).catch(() => undefined);
       await db.recursiveDelete(db.doc(`audits/${id}`));
       return;
     }

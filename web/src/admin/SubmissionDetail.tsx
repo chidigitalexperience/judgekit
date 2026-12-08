@@ -241,6 +241,20 @@ function buildGroups(id: string, sub: DocumentData, audit: DocumentData | undefi
       if (c?.manual) intake.push({ mark: 'warning', check: `${label}: check by hand`, result: c.manual, evidence: urlLink[name] });
     }
   }
+  // Drive videos: our copy, played on the judge page (video workflow).
+  if (/^https?:\/\/drive\.google\.com\//i.test(String(sub.video_url ?? '').trim())) {
+    const copy = sub.video_copy;
+    const job = sub.video_job;
+    const current = copy?.sha && copy.forUrl === sub.video_url;
+    const len = copy?.seconds ? `${Math.floor(copy.seconds / 60)}:${String(copy.seconds % 60).padStart(2, '0')}` : 'length unknown';
+    intake.push(
+      job?.status === 'errored'
+        ? { mark: 'errored', check: 'Video copy for judges', result: `${job.detail ?? 'The copy failed.'} Re-run the video workflow.`, evidence: urlLink.video }
+        : current
+          ? { mark: 'passed', check: 'Video copy for judges', result: `Judges play our copy (${len}, ${copy.width}×${copy.height}).`, evidence: urlLink.video }
+          : { mark: job?.status === 'running' ? 'running' : 'queued', check: 'Video copy for judges', result: copy?.sha ? 'The team changed the link: run the video workflow to copy the new one.' : 'Not copied yet: run the video workflow.', evidence: urlLink.video },
+    );
+  }
   const lastIntake = ['app', 'icon', 'video'].map((n) => sub.checks?.[n]?.ranAt).filter(Boolean).sort().pop();
   groups.push({ key: 'intake', title: 'Intake checks', status: worstOf(intake), ran: fmtTime(lastIntake), action: <RerunChecks id={id} />, items: intake });
 

@@ -11,6 +11,7 @@ import { auth, db } from './firebase';
 import { ExtLink, safeHref } from '../admin/ExtLink';
 import { COVERED, dataLine, type Planned } from '../admin/planned';
 import { progress } from './progress';
+import { playerFor, type Player } from './video';
 import { AWARDS, CONFLICT_LIST, CRITERIA, INTRO, PRIVACY, RECOMMENDATIONS } from './rubric';
 import './judge.css';
 
@@ -320,6 +321,33 @@ function videoNote(url: unknown): string {
   return 'Walkthrough video, up to 5 minutes.';
 }
 
+function VideoPlayer({ player, appName }: { player: Exclude<Player, { kind: 'link' }>; appName: string }) {
+  const label = `Walkthrough video${appName ? ` for ${appName}` : ''}`;
+  if (player.kind === 'file')
+    return (
+      <div className={`jk-video${player.portrait ? ' jk-video-portrait' : ''}`}>
+        <video controls preload="metadata" playsInline poster={player.poster} aria-label={label}>
+          <source src={player.src} type="video/mp4" />
+          Your browser cannot play this video.
+        </video>
+      </div>
+    );
+  return (
+    <div className="jk-video jk-video-embed">
+      <iframe
+        src={player.src}
+        title={label}
+        loading="lazy"
+        // The site sends no referrer by default; YouTube refuses to play embeds without one.
+        referrerPolicy="strict-origin-when-cross-origin"
+        allow="encrypted-media; picture-in-picture; fullscreen"
+        allowFullScreen
+        sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+      />
+    </div>
+  );
+}
+
 function Pack({ submissionId }: { submissionId: string }) {
   const [p, setP] = useState<DocumentData | null | undefined>(undefined);
   useEffect(() => onSnapshot(doc(db, 'packs', submissionId), (d) => setP(d.exists() ? d.data() : null), () => setP(null)), [submissionId]);
@@ -329,6 +357,7 @@ function Pack({ submissionId }: { submissionId: string }) {
   const worth: { summary: string; kind: string; url: string | null; file: string; line: number | null }[] = a?.worth_checking ?? [];
   const dataWorth = worth.filter((w) => w.kind === 'declaration_mismatch');
   const codeWorth = worth.filter((w) => w.kind !== 'declaration_mismatch');
+  const player = playerFor(submissionId, p.video_url, p.video_copy);
   const audience = String(p.audience ?? '')
     .split(/;|\n/)
     .map((s) => s.trim())
@@ -354,13 +383,21 @@ function Pack({ submissionId }: { submissionId: string }) {
               Open the live app ↗
             </ExtLink>
           )}
-          {safeHref(p.video_url) && (
+          {player.kind === 'link' && safeHref(p.video_url) && (
             <ExtLink href={p.video_url} className="jk-btn">
               Watch walkthrough video ▶
             </ExtLink>
           )}
         </div>
-        {safeHref(p.video_url) && <p className="jk-muted">{videoNote(p.video_url)}</p>}
+        {player.kind !== 'link' && <VideoPlayer player={player} appName={String(p.app_name ?? '')} />}
+        {safeHref(p.video_url) && player.kind === 'link' && <p className="jk-muted">{videoNote(p.video_url)}</p>}
+        {safeHref(p.video_url) && (player.kind === 'youtube' || player.kind === 'vimeo') && (
+          <p className="jk-muted">
+            Walkthrough video, up to 5 minutes. If it does not play here,{' '}
+            <ExtLink href={p.video_url}>open it on {player.kind === 'youtube' ? 'YouTube' : 'Vimeo'} ↗</ExtLink>
+            {player.kind === 'youtube' && ' (in mainland China this may need a VPN)'}.
+          </p>
+        )}
       </div>
 
       <div className="jk-card">
