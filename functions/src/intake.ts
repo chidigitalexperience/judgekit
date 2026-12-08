@@ -12,6 +12,7 @@
 // An errored check retries once on its own; an error never counts as a failure.
 
 import { REGION } from './options.js';
+import { webUrl } from './freezeLogic.js';
 import { getFirestore, FieldValue, type DocumentData } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { createHash } from 'node:crypto';
@@ -24,8 +25,10 @@ import { CHECK_NAMES, ICON_TYPES, checkApp, checkIcon, checkVideo, withWarning, 
 
 /** Inputs each check depends on: a change to any of these re-runs it. */
 export const CHECK_INPUTS: Record<CheckName, string[]> = {
-  app: ['app_url'],
-  icon: ['icon_url', 'repo_url'],
+  // The approved production URL (team result pages) replaces the prototype's; store-only apps have no web app to load.
+  app: ['app_url', 'production_url', 'delivery'],
+  // icon_file: an uploaded icon replaces the repository's; going back to it re-copies the repository icon.
+  icon: ['icon_url', 'repo_url', 'icon_file'],
   video: ['video_url'],
 };
 
@@ -65,8 +68,10 @@ function fetcher(): Fetcher {
 function runOne(name: CheckName, sub: DocumentData, get: Fetcher): Promise<CheckResult> {
   const s = (k: string) => String(sub[k] ?? '');
   switch (name) {
-    case 'app':
-      return checkApp(s('app_url'), get);
+    case 'app': {
+      if (sub.delivery === 'store') return Promise.resolve({ status: 'passed', detail: 'Store app: no web version to load. Store apps get the code checks only.' });
+      return checkApp(webUrl(sub) ?? '', get);
+    }
     case 'icon':
       return checkIcon(s('icon_url'), s('repo_url'), get);
     case 'video':
@@ -98,8 +103,10 @@ export async function runCheck(id: string, name: CheckName, trigger: string, get
 
   // Icon: keep our own copy for judges (the team's host may be blocked in
   // China). An errored run leaves the previous copy alone.
+  // An icon the team uploaded on its results page (approved by a chair)
+  // replaces the repository icon: the check still runs, but keeps that copy.
   let iconCopy: { sha: string; type: string } | null | undefined;
-  if (name === 'icon' && result.status !== 'errored') {
+  if (name === 'icon' && result.status !== 'errored' && !snap.get('icon_file')) {
     try {
       iconCopy = result.copy ? await saveIcon(id, result.copy.body, ICON_TYPES[result.copy.type]) : null;
     } catch (err) {
@@ -133,7 +140,7 @@ export async function runCheck(id: string, name: CheckName, trigger: string, get
 /** Where judges' copy of an entry's icon is kept (served by the icon function). */
 export const iconPath = (id: string) => `icons/${id}`;
 
-async function saveIcon(id: string, body: Buffer, contentType: string) {
+export async function saveIcon(id: string, body: Buffer, contentType: string) {
   const sha = createHash('sha256').update(body).digest('hex').slice(0, 16);
   await getStorage().bucket().file(iconPath(id)).save(body, { contentType, resumable: false, metadata: { metadata: { sha } } });
   return { sha, type: contentType };

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from 'react';
-import { collection, limit, onSnapshot, orderBy, query, type DocumentData } from 'firebase/firestore';
+import { collection, collectionGroup, limit, onSnapshot, orderBy, query, type DocumentData } from 'firebase/firestore';
 import { Link } from 'react-router';
 import { db } from '../firebase';
 import {
@@ -88,6 +88,7 @@ export default function ShowcasePage() {
       </p>
 
       <FreezePanel cfg={cfg} active={active} onAct={act} />
+      <WindowRequests />
 
       <p className={stale ? 'notice error' : 'small'} role={stale ? 'alert' : undefined}>
         Last monitor check: <strong>{ago(lastAny)}</strong>.{' '}
@@ -384,5 +385,17 @@ function Log({ id }: { id: string }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Teams ask for update windows on their result pages; they are answered on the Results page. */
+function WindowRequests() {
+  const [n, setN] = useState<string[]>([]);
+  useEffect(() => onSnapshot(collectionGroup(db, 'requests'), (q) => setN(q.docs.filter((d) => d.get('status') === 'pending' && d.ref.parent.parent?.parent.id === 'results').map((d) => d.ref.parent.parent!.id))), []);
+  if (!n.length) return null;
+  return (
+    <p className="notice" role="status">
+      {n.length} update-window request{n.length === 1 ? '' : 's'} from teams ({[...new Set(n)].join(', ')}): answer them on the <Link to="/admin/results">Results</Link> page. Granting one opens a fix window here.
+    </p>
   );
 }

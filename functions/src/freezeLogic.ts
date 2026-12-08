@@ -246,6 +246,23 @@ export function isShowcaseApp(sub: { outcome?: unknown; withdrawn?: unknown }) {
   return sub.outcome === 'accept' && !sub.withdrawn;
 }
 
+/**
+ * Showcase apps the monitor checks: everything except store-only apps
+ * (decided 8 Dec: store review is too slow for changes during CHI, so a
+ * native app gets the code checks only). An app with both keeps its web
+ * version monitored.
+ */
+export function isMonitored(sub: { outcome?: unknown; withdrawn?: unknown; delivery?: unknown }) {
+  return isShowcaseApp(sub) && sub.delivery !== 'store';
+}
+
+/** The web address the showcase opens: the approved production URL, else the prototype's. */
+export function webUrl(sub: { delivery?: unknown; production_url?: unknown; app_url?: unknown }): string | null {
+  if (sub.delivery === 'store') return null;
+  const u = sub.production_url || sub.app_url;
+  return u ? String(u) : null;
+}
+
 /** Fix-window length a chair may ask for, in hours. */
 export function windowHours(v: unknown) {
   const n = Number(v);

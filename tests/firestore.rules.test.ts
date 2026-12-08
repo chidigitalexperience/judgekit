@@ -235,3 +235,44 @@ describe('judges (custom token from a task link)', () => {
     await assertFails(updateDoc(doc(db, 'packs/DX-002'), { allowedJudges: ['judge-1'] }));
   });
 });
+
+describe('team result pages', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'results/DX-001'), { tokenHash: 'h', published: false, details: { running: { incident: { email: 'x@example.org' } } } });
+      await setDoc(doc(db, 'results/DX-001/items/i1'), { text: 'Implement sign-in', status: 'done', teamNote: 'Done in v2' });
+      await setDoc(doc(db, 'results/DX-001/changes/tagline'), { field: 'tagline', value: 'x', status: 'pending' });
+      await setDoc(doc(db, 'results/DX-001/requests/r1'), { reason: 'bug', status: 'pending' });
+      await setDoc(doc(db, 'resultLinks/DX-001'), { url: 'https://judge.example/r/x' });
+      await setDoc(doc(db, 'config/results'), { released: false });
+    });
+  });
+
+  it('are closed to anyone signed out and to judges', async () => {
+    const judgeDb = env.authenticatedContext('judge-1', { judgeId: 'judge-1', firebase: { sign_in_provider: 'custom' } }).firestore();
+    for (const db of [env.unauthenticatedContext().firestore(), judgeDb]) {
+      for (const p of ['results/DX-001', 'results/DX-001/items/i1', 'results/DX-001/changes/tagline', 'results/DX-001/requests/r1', 'resultLinks/DX-001', 'config/results']) {
+        await assertFails(getDoc(doc(db, p)));
+      }
+      await assertFails(updateDoc(doc(db, 'results/DX-001'), { published: true }));
+    }
+  });
+
+  it('let a chair publish, edit settings and the checklist, but not the token, details, proposals or requests', async () => {
+    const db = env.authenticatedContext('chair', chair).firestore();
+    await assertSucceeds(getDoc(doc(db, 'results/DX-001')));
+    await assertSucceeds(getDoc(doc(db, 'resultLinks/DX-001')));
+    await assertSucceeds(updateDoc(doc(db, 'results/DX-001'), { published: true }));
+    await assertFails(updateDoc(doc(db, 'results/DX-001'), { tokenHash: 'other' }));
+    await assertFails(updateDoc(doc(db, 'results/DX-001'), { 'details.running': null }));
+    await assertSucceeds(setDoc(doc(db, 'config/results'), { released: true }));
+    await assertSucceeds(setDoc(doc(db, 'results/DX-001/items/i2'), { text: 'Update your data statement', source: 'chairs', order: 2, status: 'open' }));
+    await assertFails(setDoc(doc(db, 'results/DX-001/items/i3'), { text: 'x', status: 'confirmed' }));
+    await assertSucceeds(updateDoc(doc(db, 'results/DX-001/items/i1'), { status: 'returned', chairNote: 'Not yet live' }));
+    await assertFails(updateDoc(doc(db, 'results/DX-001/items/i1'), { teamNote: 'rewritten' }));
+    await assertFails(updateDoc(doc(db, 'results/DX-001/changes/tagline'), { status: 'approved' }));
+    await assertFails(updateDoc(doc(db, 'results/DX-001/requests/r1'), { status: 'granted' }));
+    await assertFails(setDoc(doc(db, 'resultLinks/DX-002'), { url: 'x' }));
+  });
+});

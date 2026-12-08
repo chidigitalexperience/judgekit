@@ -21,6 +21,7 @@
 // the archive and AI results. The Actions secret opens scan and live.
 
 import { REGION } from './options.js';
+import { webUrl } from './freezeLogic.js';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { logger } from 'firebase-functions';
@@ -111,10 +112,11 @@ export const auditQueue = onRequest(OPTS, async (req, res) => {
     const s = d.data();
     if (s.withdrawn || (ids && !ids.has(d.id))) continue;
     const pinned = s.pinnedSha as string | undefined;
-    if (kind === 'live' ? !s.app_url : !pinned) continue;
+    // Live checks load the web app the showcase opens (the approved production URL once there is one); store-only apps have none.
+    if (kind === 'live' ? !webUrl(s) : !pinned) continue;
     if (!needsJob(kind, jobs.get(d.id), pinned, ids ? 'all' : mode)) continue;
     if (kind === 'scan') items.push({ id: d.id, sha: pinned });
-    if (kind === 'live') items.push({ id: d.id, appUrl: String(s.app_url) });
+    if (kind === 'live') items.push({ id: d.id, appUrl: webUrl(s)! });
     if (kind === 'ai') {
       const audit = (await db.doc(`audits/${d.id}`).get()).data() ?? {};
       items.push({

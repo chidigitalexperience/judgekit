@@ -142,6 +142,54 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Team pages (/r/<token>). Teams never touch Firestore: everything goes
+    // through the functions in results.ts. Chairs publish a page, and write
+    // the checklist; the team's side of an item (note, link) stays theirs.
+    match /results/{id} {
+      allow read: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['published'])
+        && request.resource.data.published is bool;
+      allow create, delete: if false;
+    }
+    match /results/{id}/items/{itemId} {
+      allow read, delete: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['text', 'why', 'source', 'order', 'status', 'createdBy', 'createdAt'])
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
+        && request.resource.data.status == 'open';
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'why', 'order', 'status', 'chairNote', 'chairBy', 'chairAt'])
+        && request.resource.data.status in ['open', 'done', 'confirmed', 'returned'];
+    }
+    // Proposed changes and update-window requests: written by functions only.
+    match /results/{id}/changes/{field} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /results/{id}/requests/{requestId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    // The chairs' inbox lists these across all entries (collection group queries).
+    match /{path=**}/changes/{field} {
+      allow read: if isAdmin();
+    }
+    match /{path=**}/items/{itemId} {
+      allow read: if isAdmin();
+    }
+    match /{path=**}/requests/{requestId} {
+      allow read: if isAdmin();
+    }
+    match /resultLinks/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    // Release switch, dates, consent text and privacy questions.
+    match /config/results {
+      allow read, write: if isAdmin();
+    }
+
     // Everything else is denied until
     // its milestone adds a rule.
     match /{document=**} {

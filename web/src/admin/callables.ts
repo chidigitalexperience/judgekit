@@ -57,3 +57,9 @@ export const putBack = httpsCallable<{ id: string; note: string }, Listed>(funct
 export const setMonitorMode = httpsCallable<{ id: string; mode: 'full' | 'repo'; note: string }, { ok: boolean }>(functions, 'setMonitorMode');
 export const pullApp = httpsCallable<{ id: string; note: string }, Listed>(functions, 'pullApp');
 export const restoreApp = httpsCallable<{ id: string; note: string }, Listed>(functions, 'restoreApp');
+
+// Team result pages (results.ts).
+export const createResultLinks = httpsCallable<Record<string, never>, { created: number }>(functions, 'createResultLinks');
+export const reviewChange = httpsCallable<{ id: string; field: string; approve: boolean; note?: string }, { ok: true; needsVersionApproval: boolean }>(functions, 'reviewChange');
+export const answerWindow = httpsCallable<{ id: string; requestId: string; grant: boolean; hours?: number; note?: string }, { ok: true; until?: string }>(functions, 'answerWindow');
+export const previewResult = httpsCallable<{ id: string }, Record<string, unknown>>(functions, 'previewResult');

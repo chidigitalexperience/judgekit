@@ -269,6 +269,11 @@ describe('checksToRun', () => {
     expect(checksToRun(base, { ...base, video_url: 'v2' })).toEqual(['video']);
     expect(checksToRun(base, { ...base, repo_url: 'r2' })).toEqual(['icon']);
   });
+  it('re-checks the app when a production URL or delivery is approved, and the icon when an upload is approved or undone', () => {
+    expect(checksToRun(base, { ...base, production_url: 'https://prod' })).toEqual(['app']);
+    expect(checksToRun(base, { ...base, delivery: 'store' })).toEqual(['app']);
+    expect(checksToRun({ ...base, icon_file: 'icon/x.png' }, { ...base, icon_file: null })).toEqual(['icon']);
+  });
   it('runs nothing for other edits, including check results being written', () => {
     expect(checksToRun(base, { ...base, tagline: 'x', checks: { app: { status: 'running' } } })).toEqual([]);
   });

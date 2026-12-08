@@ -33,9 +33,11 @@ import { SNAPSHOT_SECRET } from './snapshot.js';
 import {
   applyCheck,
   cleanFingerprint,
+  webUrl,
   cleanKeys,
   cleanSha,
   isListed,
+  isMonitored,
   isShowcaseApp,
   windowHours,
   type Check,
@@ -111,10 +113,10 @@ const RUNNER = { region: REGION, secrets: [SNAPSHOT_SECRET, SHOWCASE_DEPLOY_TOKE
 export const monitorQueue = onRequest(RUNNER, async (req, res) => {
   if (req.method !== 'GET') return void res.status(405).json({ error: 'method not allowed' });
   if (!hasBearer(req, SNAPSHOT_SECRET.value())) return void res.status(401).json({ error: 'unauthorised' });
-  const subs = await getFirestore().collection('submissions').select('outcome', 'withdrawn', 'app_url', 'repo_url').get();
+  const subs = await getFirestore().collection('submissions').select('outcome', 'withdrawn', 'delivery', 'app_url', 'production_url', 'repo_url').get();
   const items = subs.docs
-    .filter((d) => isShowcaseApp(d.data()) && d.get('app_url'))
-    .map((d) => ({ id: d.id, appUrl: String(d.get('app_url')), repoUrl: d.get('repo_url') ? String(d.get('repo_url')) : null }))
+    .filter((d) => isMonitored(d.data()) && webUrl(d.data()))
+    .map((d) => ({ id: d.id, appUrl: webUrl(d.data())!, repoUrl: d.get('repo_url') ? String(d.get('repo_url')) : null }))
     .sort((a, b) => a.id.localeCompare(b.id));
   logger.info(`monitorQueue: ${items.length} app(s)`);
   res.json({ items });
@@ -184,18 +186,19 @@ export const showcaseStatus = onRequest({ region: REGION, secrets: [SHOWCASE_SEC
   if (!hasBearer(req, SHOWCASE_SECRET.value())) return void res.status(401).json({ error: 'unauthorised' });
   const db = getFirestore();
   const [subs, mons] = await Promise.all([
-    db.collection('submissions').select('outcome', 'withdrawn', 'pulled', 'freeze.hidden').get(),
+    db.collection('submissions').select('outcome', 'withdrawn', 'delivery', 'pulled', 'freeze.hidden').get(),
     db.collection('monitor').select('online', 'at').get(),
   ]);
   const mon = new Map(mons.docs.map((d) => [d.id, d.data() as { online?: boolean; at?: string }]));
-  const apps: Record<string, { online: boolean; listed: boolean }> = {};
+  const apps: Record<string, { online: boolean | null; listed: boolean }> = {};
   let latest: string | null = null;
   for (const d of subs.docs.sort((a, b) => a.id.localeCompare(b.id))) {
     const s = d.data();
     if (!isShowcaseApp(s)) continue;
     const m = mon.get(d.id);
     if (m?.at && (!latest || m.at > latest)) latest = m.at;
-    apps[d.id] = { online: m?.online !== false, listed: isListed(s) };
+    // Store-only apps are not checked: online is null (status.schema.json allows it).
+    apps[d.id] = { online: isMonitored(s) ? m?.online !== false : null, listed: isListed(s) };
   }
   res.set('cache-control', 'no-store').json({ generatedAt: latest, apps });
 });
@@ -254,11 +257,11 @@ export const startFreeze = onCall(CHAIR, async (req) => {
   if (endsAt && !(Date.parse(endsAt) > Date.now())) throw new HttpsError('invalid-argument', 'The end must be a date in the future');
   const db = getFirestore();
   const at = new Date().toISOString();
-  const subs = await db.collection('submissions').select('outcome', 'withdrawn', 'freeze').get();
+  const subs = await db.collection('submissions').select('outcome', 'withdrawn', 'delivery', 'freeze').get();
   const batch = db.batch();
   let waiting = 0;
   for (const d of subs.docs) {
-    if (!isShowcaseApp(d.data()) || d.get('freeze.baseline')) continue;
+    if (!isMonitored(d.data()) || d.get('freeze.baseline')) continue;
     batch.update(d.ref, { 'freeze.awaitingBaseline': true });
     batch.create(d.ref.collection('freezeLog').doc(), { event: 'freeze-started', note: 'Freeze started: the next check records the approved version.', by: chair, at });
     waiting++;
@@ -276,17 +279,22 @@ export const endFreeze = onCall(CHAIR, async (req) => {
   return { ok: true };
 });
 
-export const openFixWindow = onCall(CHAIR, async (req) => {
-  const chair = await assertChair(req);
-  const id = idOf(req.data);
-  const hours = windowHours((req.data as { hours?: unknown })?.hours);
-  const note = noteOf(req.data, true);
+/** Open a fix window on one app: used by a chair directly, and when granting a team's request (results.ts). */
+export async function openWindow(id: string, chair: string, hours: number, note: string) {
   const now = Date.now();
   const until = new Date(now + hours * 3600_000).toISOString();
-  await change(id, chair, 'window-opened', `Fix window until ${until}: ${note}`, (_s, f) => {
+  await change(id, chair, 'window-opened', `Fix window until ${until}: ${note}`, (sub, f) => {
+    if (!isMonitored(sub)) throw new HttpsError('failed-precondition', 'Store-only apps are not monitored, so they have no fix window');
     if (!f.baseline) throw new HttpsError('failed-precondition', 'This app has no approved version yet: approve its current version instead');
     return { freeze: { ...f, window: { until, by: chair, openedAt: new Date(now).toISOString(), note } } };
   });
+  return until;
+}
+
+export const openFixWindow = onCall(CHAIR, async (req) => {
+  const chair = await assertChair(req);
+  const id = idOf(req.data);
+  const until = await openWindow(id, chair, windowHours((req.data as { hours?: unknown })?.hours), noteOf(req.data, true));
   return { ok: true, until };
 });
 

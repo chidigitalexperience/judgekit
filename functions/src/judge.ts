@@ -19,21 +19,10 @@ import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/https';
 import { tokenHash } from './assignment.js';
+import { limit } from './limit.js';
 import { CRITERIA, reviewProblems, weightedTotal, type Review } from './scoring.js';
 
 const TOKEN_RE = /^[\w-]{22}$/;
-
-// Best-effort rate limit per caller IP, per instance.
-const hits = new Map<string, number[]>();
-function limit(req: CallableRequest, max = 30, windowMs = 60_000) {
-  const ip = String(req.rawRequest.headers['x-forwarded-for'] ?? req.rawRequest.ip ?? '').split(',')[0].trim() || 'unknown';
-  const now = Date.now();
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < windowMs);
-  recent.push(now);
-  hits.set(ip, recent);
-  if (hits.size > 10_000) hits.clear();
-  if (recent.length > max) throw new HttpsError('resource-exhausted', 'Too many requests. Wait a minute and try again.');
-}
 
 function judgeOf(req: CallableRequest): string {
   const j = req.auth?.token?.judgeId;

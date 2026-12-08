@@ -1,0 +1,50 @@
+/* Team page (/r/<token>). Builds on judge.css (.jk tokens, cards, fields); system fonts only (China access). */
+.jk input[type='text'], .jk input[type='url'], .jk input[type='email'], .jk select { width: 100%; min-height: 44px; font: inherit; padding: 0.5rem; border: 1px solid var(--muted); border-radius: var(--r); background: #fff; }
+.jk input:disabled, .jk textarea:disabled { background: var(--alt); color: var(--text); }
+
+.tp-part { margin: 0.5rem 0 0; }
+.tp-part-intro { margin: -1rem 0 0; }
+.tp-sechead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+.tp-sechead h2 { margin: 0; }
+.tp-tags { display: inline-flex; gap: 0.5rem; align-items: center; }
+
+.tp-list { list-style: none; margin: 0 0 0.75rem; padding: 0; }
+.tp-row { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
+.tp-row p { margin: 0 0 0.25rem; }
+.tp-grow { flex: 1; min-width: 0; }
+.tp-item-text { font-weight: 600; }
+
+/* Status: a word, never colour alone */
+.tp-status { flex: none; display: inline-block; min-width: 7.5rem; font-size: 0.8rem; font-weight: 600; padding: 0.15rem 0.5rem; border-radius: var(--r); border: 1px solid; text-align: center; }
+.tp-todo { color: var(--text); border-color: var(--border); background: #fff; }
+.tp-wait { color: #6b4a00; border-color: var(--yellow); background: #fdf3dc; }
+.tp-ok { color: #0d4a2a; border-color: #2e7d4f; background: #e5f3ea; }
+.tp-back { color: var(--danger); border-color: var(--danger); background: #fbeaea; }
+.tp-fieldstate { font-size: 0.875rem; margin: 0.25rem 0 0; }
+.tp-wait-text { color: #6b4a00; }
+.tp-count { justify-self: end; font-size: 0.8rem; }
+
+.tp-total th, .tp-total td { font-weight: 700; border-top: 2px solid var(--text); }
+.tp-dl { display: grid; gap: 0.5rem; margin: 0.75rem 0 0; }
+.tp-dl dt { font-weight: 600; }
+.tp-dl dd { margin: 0; }
+
+.tp-savebar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-top: 1rem; }
+.tp-inline-form { margin-top: 0.5rem; padding: 0.75rem; background: var(--alt); border-radius: var(--r); }
+
+.tp-iconrow { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+.tp-icon { width: 4rem; height: 4rem; border-radius: var(--r); border: 1px solid var(--border); object-fit: cover; }
+.tp-shots { list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; gap: 0.75rem; }
+.tp-shot { display: flex; gap: 1rem; align-items: flex-start; }
+.tp-shot img { flex: none; width: 5rem; border-radius: var(--r); border: 1px solid var(--border); }
+.tp-poster { display: block; max-width: 20rem; width: 100%; border-radius: var(--r); border: 1px solid var(--border); }
+.tp-upload { display: inline-grid; gap: 0.25rem; }
+.tp-upload .jk-btn { cursor: pointer; }
+.tp-upload .jk-btn:focus-within { outline: 3px solid var(--yellow); outline-offset: 2px; }
+
+.tp-member { border-top: 1px solid var(--border); padding-top: 0.75rem; margin-top: 0.75rem; }
+.tp-member-grid { display: grid; gap: 0 1rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.tp-preview { margin: 1rem 0 0.5rem; }
+.tp-consent { margin-bottom: 0.75rem; max-height: 20rem; overflow-y: auto; }
+
+.tp-timeline { margin: 0 0 1rem; padding-left: 1.25rem; display: grid; gap: 0.5rem; }

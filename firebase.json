@@ -65,6 +65,48 @@
         }
       },
       {
+        "source": "/api/openResult",
+        "function": {
+          "functionId": "openResult",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/api/saveDetails",
+        "function": {
+          "functionId": "saveDetails",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/api/uploadImage",
+        "function": {
+          "functionId": "uploadImage",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/api/markItem",
+        "function": {
+          "functionId": "markItem",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/api/requestWindow",
+        "function": {
+          "functionId": "requestWindow",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/team-files/**",
+        "function": {
+          "functionId": "teamFile",
+          "region": "europe-west2"
+        }
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }
@@ -89,6 +131,15 @@
       },
       {
         "source": "/t/**",
+        "headers": [
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex, nofollow"
+          }
+        ]
+      },
+      {
+        "source": "/r/**",
         "headers": [
           {
             "key": "X-Robots-Tag",
