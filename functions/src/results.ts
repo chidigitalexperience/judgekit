@@ -7,7 +7,7 @@
 //   openResult    { token }                         the page; changes only lastOpenedAt
 //   saveDetails   { token, section, values }        public sections -> changes; internal -> details
 //   uploadImage   { token, kind, data (base64) }    -> { file } to use in saveDetails('images')
-//   markItem      { token, itemId, note, link? }    a checklist item is done
+//   markItem      { token, itemId, note?, link? }   a checklist item is done
 //   requestWindow { token, reason, hours }          ask for a fix window during the freeze
 //   teamFile      GET /team-files/{id}/{kind}/{sha}.{ext}   uploaded images
 //
@@ -221,7 +221,6 @@ export const markItem = onCall(TEAM, (req) =>
     const itemId = String(d.itemId ?? '');
     if (!/^[\w-]{1,64}$/.test(itemId)) throw new HttpsError('invalid-argument', 'Unknown item.');
     const note = str(d.note, 2000);
-    if (!note) throw new HttpsError('invalid-argument', 'Say what you did, so the chairs can check it.');
     const linkRaw = str(d.link, 500);
     let link: string | null = null;
     if (linkRaw) {
@@ -239,7 +238,7 @@ export const markItem = onCall(TEAM, (req) =>
       const item = await tx.get(ref);
       if (!item.exists) throw new HttpsError('not-found', 'Unknown item.');
       if (!canMarkDone(item.get('status'))) throw new HttpsError('failed-precondition', 'This item is already marked done.');
-      tx.update(ref, { status: 'done', teamNote: note, teamLink: link, teamAt: new Date().toISOString() });
+      tx.update(ref, { status: 'done', teamNote: note || null, teamLink: link, teamAt: new Date().toISOString() });
     });
     return { id: t.id, ...resultView((await load(t.id)).input) };
   }),
@@ -249,6 +248,7 @@ export const requestWindow = onCall(TEAM, (req) =>
   guard(async () => {
     const t = await forTeam(req, { accepted: true });
     if (!isMonitored(t.sub)) throw new HttpsError('failed-precondition', 'Store-only apps are not monitored, so no update window is needed. Tell the chairs before releasing any significant change.');
+    if (!t.frozen) throw new HttpsError('failed-precondition', 'The freeze has not started: you can update your app without a window until then.');
     const d = (req.data ?? {}) as { reason?: unknown; hours?: unknown };
     const reason = str(d.reason, 2000);
     if (!reason) throw new HttpsError('invalid-argument', 'Say what you need to fix.');

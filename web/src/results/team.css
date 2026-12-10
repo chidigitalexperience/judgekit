@@ -48,3 +48,10 @@
 .tp-consent { margin-bottom: 0.75rem; max-height: 20rem; overflow-y: auto; }
 
 .tp-timeline { margin: 0 0 1rem; padding-left: 1.25rem; display: grid; gap: 0.5rem; }
+
+/* Collapsible cards: the whole heading row opens and closes the card (chevron from judge.css). */
+.jk .tp-card > details > summary { width: 100%; flex-wrap: wrap; justify-content: flex-start; color: inherit; font-size: inherit; margin: 0; }
+.jk .tp-card > details > summary::before { flex: none; color: var(--blue); }
+.jk .tp-card > details > summary .tp-tags { margin-left: auto; }
+.jk .tp-card > details > summary:focus-visible { outline: 3px solid var(--yellow); outline-offset: 4px; border-radius: var(--r); }
+.jk .tp-card > details[open] > summary { margin-bottom: 0.75rem; }

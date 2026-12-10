@@ -16,7 +16,8 @@
     "test:assign-e2e": "npm --prefix functions run build && firebase emulators:exec --only auth,functions,firestore --project demo-judgekit \"node tests/e2e-assign.mjs\"",
     "test:judge-e2e": "npm --prefix functions run build && firebase emulators:exec --only auth,functions,firestore --project demo-judgekit \"node tests/e2e-judge.mjs\"",
     "test:monitor-e2e": "npm --prefix functions run build && firebase emulators:exec --only auth,functions,firestore --project demo-judgekit \"node tests/e2e-monitor.mjs\"",
-    "test:results-e2e": "npm --prefix functions run build && firebase emulators:exec --only auth,functions,firestore,storage --project demo-judgekit \"node tests/e2e-results.mjs\""
+    "test:results-e2e": "npm --prefix functions run build && firebase emulators:exec --only auth,functions,firestore,storage --project demo-judgekit \"node tests/e2e-results.mjs\"",
+    "demo:results": "npm --prefix functions run build && firebase emulators:exec --only auth,functions,firestore,storage --ui --project demo-judgekit \"node scripts/demo-results.mjs && npm --prefix web run dev\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",

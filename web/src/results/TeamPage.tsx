@@ -169,10 +169,11 @@ export function TeamPage({ view, act }: { view: TeamView; act?: Act }) {
         </div>
         {view.decision === 'accept' ? (
           <div className="jk-callout jk-ok">
-            <p className="jk-strong">Congratulations: your app is accepted.</p>
+            <p className="jk-strong">Congratulations: your app is provisionally accepted.</p>
             <p>
-              Below are the judges' scores and comments, then everything we need from you by <strong>{a?.dates.due}</strong>, and how your app goes live on the CHI 2027 showcase.
+              Your place is confirmed once everything on your checklist below is done and checked by the chairs, by <strong>{a?.dates.due}</strong>. Until then, your app is not shared with conference attendees.
             </p>
+            <p>Below are the judges' scores and comments, the checklist, and how your app goes live on the CHI 2027 showcase.</p>
           </div>
         ) : (
           <div className="jk-callout jk-warn">
@@ -182,8 +183,8 @@ export function TeamPage({ view, act }: { view: TeamView; act?: Act }) {
         )}
       </section>
 
-      {a && <Checklist view={view} act={act} />}
       <Scores view={view} />
+      {a && <Checklist view={view} act={act} />}
       <Original original={view.original} />
       {a && (
         <>
@@ -215,11 +216,35 @@ export function TeamPage({ view, act }: { view: TeamView; act?: Act }) {
 
 // ---------------------------------------------------------------- result
 
+/**
+ * A collapsible card. Opens by default unless done; a link to its id
+ * (e.g. from the checklist) opens it.
+ */
+function Card({ id, title, tags, open: initial, children }: { id: string; title: ReactNode; tags?: ReactNode; open: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(initial);
+  useEffect(() => {
+    const show = () => window.location.hash === `#${id}` && setOpen(true);
+    show();
+    window.addEventListener('hashchange', show);
+    return () => window.removeEventListener('hashchange', show);
+  }, [id]);
+  return (
+    <section className="jk-card tp-card" id={id} aria-labelledby={`${id}-h`}>
+      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary className="tp-sechead">
+          <h2 id={`${id}-h`}>{title}</h2>
+          {tags && <span className="tp-tags">{tags}</span>}
+        </summary>
+        <div className="tp-cardbody">{children}</div>
+      </details>
+    </section>
+  );
+}
+
 function Scores({ view }: { view: TeamView }) {
   const s = view.scores;
   return (
-    <section className="jk-card" aria-labelledby="scores-h">
-      <h2 id="scores-h">The judges' scores</h2>
+    <Card id="scores" title="The judges' scores" open>
       <p className="jk-muted">
         Average of {s.reviews} judge{s.reviews === 1 ? '' : 's'}. Each criterion is scored from 1 to 5. The total out of 100 weights them: user experience, novelty and inclusion 25 each, relevance 15, technical 10.
       </p>
@@ -249,14 +274,13 @@ function Scores({ view }: { view: TeamView }) {
       {s.comments.length ? (
         s.comments.map((c, i) => (
           <div key={i} className="jk-quote">
-            <p className="jk-strong">Judge {i + 1}</p>
             <p className="jk-pre">{c}</p>
           </div>
         ))
       ) : (
         <p className="jk-muted">No comments.</p>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -278,9 +302,7 @@ const ORIGINAL_LABEL: [string, string][] = [
 
 function Original({ original }: { original: Record<string, any> }) {
   return (
-    <section className="jk-card">
-      <details>
-        <summary>What you submitted</summary>
+    <Card id="submitted" title="What you submitted" open={false}>
         <dl className="tp-dl">
           {ORIGINAL_LABEL.filter(([k]) => original[k]).map(([k, label]) => (
             <div key={k}>
@@ -295,8 +317,7 @@ function Original({ original }: { original: Record<string, any> }) {
             </div>
           )}
         </dl>
-      </details>
-    </section>
+    </Card>
   );
 }
 
@@ -309,13 +330,12 @@ function Checklist({ view, act }: { view: TeamView; act?: Act }) {
   const total = a.items.length + a.sections.length;
   const done = a.items.filter((i) => i.status === 'confirmed').length + a.sections.filter((s) => s.complete && !s.pending).length;
   return (
-    <section className="jk-card" aria-labelledby="todo-h">
-      <h2 id="todo-h">Your checklist</h2>
+    <Card id="checklist" title="Your checklist" open={done < total} tags={<span className={`tp-status tp-${done === total ? 'ok' : 'todo'}`}>{done} of {total} done</span>}>
       <p>
         <strong>
           {done} of {total} done.
         </strong>{' '}
-        Due {a.dates.due}.
+        Due {a.dates.due}. Your acceptance is confirmed when every item is checked by the chairs.
       </p>
       {a.items.length > 0 && (
         <>
@@ -339,17 +359,28 @@ function Checklist({ view, act }: { view: TeamView; act?: Act }) {
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }
 
 function ItemRow({ item, act }: { item: Item; act?: Act }) {
-  const [open, setOpen] = useState(false);
+  const [noting, setNoting] = useState(false);
   const [note, setNote] = useState('');
-  const [link, setLink] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const cls = { open: 'todo', done: 'wait', confirmed: 'ok', returned: 'back' }[item.status];
+  const done = async () => {
+    setBusy(true);
+    setErr('');
+    try {
+      await act!('markItem', { itemId: item.id, note });
+      setNoting(false);
+    } catch (x) {
+      setErr((x as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <li className="tp-row">
       <span className={`tp-status tp-${cls}`}>{ITEM_STATUS[item.status]}</span>
@@ -362,46 +393,26 @@ function ItemRow({ item, act }: { item: Item; act?: Act }) {
             You said: {item.teamNote} {item.teamLink && <ExtLink href={item.teamLink}>(link)</ExtLink>}
           </p>
         )}
-        {act && (item.status === 'open' || item.status === 'returned') && !open && (
-          <button className="jk-btn" onClick={() => setOpen(true)}>
-            Mark as done
-          </button>
-        )}
-        {open && (
-          <form
-            className="tp-inline-form"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setBusy(true);
-              setErr('');
-              try {
-                await act!('markItem', { itemId: item.id, note, link });
-                setOpen(false);
-              } catch (x) {
-                setErr((x as Error).message);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            <div className="jk-field">
-              <label htmlFor={`note-${item.id}`}>What did you change?</label>
-              <textarea id={`note-${item.id}`} rows={3} value={note} onChange={(e) => setNote(e.target.value)} required maxLength={2000} />
-            </div>
-            <div className="jk-field">
-              <label htmlFor={`link-${item.id}`}>Link to the change (optional, e.g. a commit)</label>
-              <input id={`link-${item.id}`} type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://" />
-            </div>
+        {act && (item.status === 'open' || item.status === 'returned') && (
+          <>
+            {noting && (
+              <div className="jk-field">
+                <label htmlFor={`note-${item.id}`}>Note for the chairs (optional)</label>
+                <textarea id={`note-${item.id}`} rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
+              </div>
+            )}
             {err && <p className="jk-error">{err}</p>}
             <div className="jk-actions">
-              <button className="jk-btn jk-primary" disabled={busy}>
-                {busy ? 'Sending…' : 'Send to the chairs'}
+              <button className="jk-btn" disabled={busy} onClick={() => void done()}>
+                {busy ? 'Sending…' : 'Mark as done'}
               </button>
-              <button type="button" className="jk-linkbtn" onClick={() => setOpen(false)}>
-                Cancel
-              </button>
+              {!noting && (
+                <button type="button" className="jk-linkbtn" onClick={() => setNoting(true)}>
+                  Add a note
+                </button>
+              )}
             </div>
-          </form>
+          </>
         )}
       </div>
     </li>
@@ -415,17 +426,20 @@ type SectionProps = { view: TeamView; act?: Act };
 function Sec({ k, view, publicSec, intro, children }: { k: SectionKey; view: TeamView; publicSec: boolean; intro?: ReactNode; children: ReactNode }) {
   const s = view.accepted!.sections.find((x) => x.key === k)!;
   return (
-    <section className="jk-card" id={`sec-${k}`} aria-labelledby={`sec-${k}-h`}>
-      <div className="tp-sechead">
-        <h2 id={`sec-${k}-h`}>{s.title}</h2>
-        <span className="tp-tags">
+    <Card
+      id={`sec-${k}`}
+      title={s.title}
+      open={!s.complete}
+      tags={
+        <>
           {publicSec && <span className="jk-chip">Public</span>}
           <span className={`tp-status tp-${s.complete ? (s.pending ? 'wait' : 'ok') : 'todo'}`}>{s.complete ? (s.pending ? 'Waiting for the chairs' : 'Complete') : 'To do'}</span>
-        </span>
-      </div>
+        </>
+      }
+    >
       {intro}
       {children}
-    </section>
+    </Card>
   );
 }
 
@@ -871,8 +885,7 @@ function GoingLive({ view, act }: SectionProps) {
   const a = view.accepted!;
   const d = a.dates;
   return (
-    <section className="jk-card" id="going-live" aria-labelledby="live-h">
-      <h2 id="live-h">How your app goes live</h2>
+    <Card id="going-live" title="What happens next" open>
       <ol className="tp-timeline">
         <li>
           <strong>By {d.due}:</strong> everything on this page complete, and the changes on your checklist made.
@@ -884,15 +897,12 @@ function GoingLive({ view, act }: SectionProps) {
           <strong>Before {d.publicBy}:</strong> the showcase at apps.chidigitalexperience.org goes public.
         </li>
         <li>
-          <strong>The freeze{d.freezeStartsAt ? `, from ${fmtDate(d.freezeStartsAt)}` : ' (dates to follow)'}{d.freezeEndsAt ? ` until ${fmtDate(d.freezeEndsAt)}` : ''}:</strong> during CHI, the app attendees use must not change. We check web apps every 30 minutes; a change we have not approved hides the app from the showcase until it is sorted out. Only bug fixes are allowed, in an update window the chairs open for you.
+          <strong>The freeze{d.freezeStartsAt ? `, from ${fmtDate(d.freezeStartsAt)}` : ' (dates to follow)'}{d.freezeEndsAt ? ` until ${fmtDate(d.freezeEndsAt)}` : ''}:</strong> during CHI, the app attendees use must not change.{' '}
+          {a.windows ? 'Only bug fixes are allowed, and only in an update window (see below).' : 'Please tell the chairs before releasing any significant change to your store app.'}
         </li>
       </ol>
-      {a.windows ? (
-        <WindowRequests view={view} act={act} />
-      ) : (
-        <p className="jk-callout jk-warn">Store apps are not monitored during CHI, so no update window is needed. Please tell the chairs before releasing any significant change.</p>
-      )}
-    </section>
+      {a.windows && <WindowRequests view={view} act={act} />}
+    </Card>
   );
 }
 
@@ -906,10 +916,15 @@ function WindowRequests({ view, act }: SectionProps) {
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   return (
     <>
-      <h3>Request an update window</h3>
+      <h3>Fixing a bug during CHI: update windows</h3>
       <p>
-        If you find a bug during the freeze, ask here before you deploy the fix. Say what is wrong and how long you need; the chairs will open a window, and anything you deploy within it is checked and approved by them before it counts.
+        During the freeze we check your web app every 30 minutes. If it changes without the chairs' approval, it is hidden from the showcase until that is sorted out. To deploy a bug fix, ask for an update window here first: say what is wrong and how long you need. The chairs open the window, and approve what you deployed once it closes.
       </p>
+      {!a.freezeActive && (
+        <p className="jk-callout">
+          Until the freeze{a.dates.freezeStartsAt ? ` on ${fmtDate(a.dates.freezeStartsAt)}` : ''}, you can update your app whenever you like and do not need a window. The request form appears here when the freeze starts.
+        </p>
+      )}
       {a.requests.length > 0 && (
         <ul className="tp-list">
           {a.requests.map((r) => (
@@ -927,7 +942,7 @@ function WindowRequests({ view, act }: SectionProps) {
           ))}
         </ul>
       )}
-      {act && (
+      {act && a.freezeActive && (
         <form
           onSubmit={async (e) => {
             e.preventDefault();

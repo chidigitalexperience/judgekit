@@ -185,16 +185,19 @@ console.log('ok   team: consent tick required, approved list on the submission')
 
 // 8. A chair's checklist item: team marks it done -> chair confirms.
 await put('results/DX-301/items/i1', { text: 'Make sign-in work for real', source: 'chairs', order: 1, status: 'open' });
-refused(await call('markItem', { token: tok('DX-301'), itemId: 'i1', note: '' }), /Say what/);
 v = ok(await call('markItem', { token: tok('DX-301'), itemId: 'i1', note: 'Done in v2', link: 'https://github.com/x/y/commit/abc' }));
 assert.equal(v.accepted.items[0].status, 'done');
 refused(await call('markItem', { token: tok('DX-301'), itemId: 'i1', note: 'again' }), /already/);
+await put('results/DX-301/items/i2', { text: 'Fix contrast', source: 'chairs', order: 2, status: 'open' });
+v = ok(await call('markItem', { token: tok('DX-301'), itemId: 'i2' }));
+assert.equal(v.accepted.items.find((i) => i.id === 'i2').status, 'done', 'a note is optional');
 await patch('results/DX-301/items/i1', { status: 'confirmed' });
 assert.equal(ok(await call('openResult', { token: tok('DX-301') })).accepted.items[0].status, 'confirmed');
 console.log('ok   checklist: marked done by the team, confirmed by a chair');
 
 // 9. Freeze: public edits refused; a window request opens a fix window when granted.
 await patch('submissions/DX-301', { freeze: { baseline: { sha: null, runId: 'r0' } } });
+refused(await call('requestWindow', { token: tok('DX-301'), reason: 'Too early', hours: 1 }), /freeze has not started/);
 await put('config/freeze', { active: true, startedAt: new Date().toISOString(), startedBy: 'chair@example.org', endsAt: null });
 refused(await call('saveDetails', { token: tok('DX-301'), section: 'app', values: { ...app, tagline: 'Frozen' } }), /frozen/);
 refused(await call('uploadImage', { token: tok('DX-301'), kind: 'icon', data: png(1024, 1024) }), /frozen/);

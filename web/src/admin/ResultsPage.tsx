@@ -6,7 +6,7 @@ import { answerWindow, createResultLinks, previewResult, recheckEntry, reviewCha
 import { Copy } from './Copy';
 import { DEFAULT_SETTINGS } from './emails';
 import { ExtLink } from './ExtLink';
-import { DEFAULT_CONSENT, DELIVERY_LABEL, FIELD_LABEL, RUN_LABEL, checklistSuggestions, compareRecheck, resultEmail, type Recheck, type RunKind } from './results';
+import { DEFAULT_CONSENT, DELIVERY_LABEL, FIELD_LABEL, RUN_LABEL, checklistSuggestions, compareRecheck, resultEmail, sourceLabel, type Recheck, type RunKind } from './results';
 import { useCollection, useDoc, type Row } from './useCollection';
 import { AppIcon } from '../AppIcon';
 import { TeamPage, type TeamView } from '../results/TeamPage';
@@ -563,7 +563,11 @@ function Checklist({ sub, audit, items, recheck }: { sub: Sub; audit: DocumentDa
           <ul>
             {cmp.fresh.map((s) => (
               <li key={s.key}>
-                {s.text} <span className="small">({s.why})</span> <button onClick={() => void add(s.text, `audit:${s.key}`, s.why)}>Add</button>
+                {s.text}{' '}
+                <span className="small">
+                  {s.why && <>{s.why} </>}[{sourceLabel(s.key)}{s.hint ? `: ${s.hint}` : ''}]
+                </span>{' '}
+                <button onClick={() => void add(s.text, `audit:${s.key}`, s.why || null)}>Add</button>
               </li>
             ))}
           </ul>
@@ -572,12 +576,16 @@ function Checklist({ sub, audit, items, recheck }: { sub: Sub; audit: DocumentDa
       {suggestions.length > 0 && (
         <>
           <p className="small">
-            <strong>Suggested from the audit</strong> (add, then edit the wording if needed):
+            <strong>Suggested from the audit</strong> (add, then edit the wording if needed). The team sees the item and its reason, not the part in brackets:
           </p>
           <ul>
             {suggestions.map((s) => (
               <li key={s.key}>
-                {s.text} <span className="small">({s.why})</span> <button onClick={() => void add(s.text, `audit:${s.key}`, s.why)}>Add</button>
+                {s.text}{' '}
+                <span className="small">
+                  {s.why && <>{s.why} </>}[{sourceLabel(s.key)}{s.hint ? `: ${s.hint}` : ''}]
+                </span>{' '}
+                <button onClick={() => void add(s.text, `audit:${s.key}`, s.why || null)}>Add</button>
               </li>
             ))}
           </ul>
