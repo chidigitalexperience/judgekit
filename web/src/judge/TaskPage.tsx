@@ -456,18 +456,12 @@ function Pack({ submissionId, store = db }: { submissionId: string; store?: Fire
             <h3>Accessibility features</h3>
             <p className="jk-pre">{p.accessibility || '—'}</p>
           </div>
-          <div>
-            <h3>Team</h3>
-            <p>
-              {(p.members ?? []).map((m: { name: string; affiliation: string | null }, i: number) => (
-                <span key={i} className="jk-member">
-                  {m.name}
-                  {m.affiliation ? ` — ${m.affiliation}` : ''}
-                </span>
-              ))}
-              {p.country && <span className="jk-muted">Based in {p.country}</span>}
-            </p>
-          </div>
+          {p.country && (
+            <div>
+              <h3>Team based in</h3>
+              <p>{p.country}</p>
+            </div>
+          )}
         </div>
         {p.notes && (
           <>
