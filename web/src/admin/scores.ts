@@ -7,21 +7,20 @@ export type ReviewIn = {
   judgeId: string;
   total: number; // weighted total out of 100 (reviewTotals)
   recommendation?: string | null;
-  fixable?: string | null;
-  concern?: boolean;
+  readiness?: { buildable?: string | null; support?: string | null; data?: string | null } | null;
   awards?: string[];
 };
 
 export type ScoreSettings = { spreadThreshold: number; cutLine: number; cutBand: number; rankShift: number };
 export const DEFAULT_SCORE_SETTINGS: ScoreSettings = { spreadThreshold: 20, cutLine: 60, cutBand: 5, rankShift: 3 };
 
-export type Flag = 'judge_effect' | 'spread' | 'near_cut' | 'concern' | 'privacy_unlikely' | 'mixed' | 'missing_reviews' | 'single_review_judge';
+export type Flag = 'judge_effect' | 'spread' | 'near_cut' | 'readiness_doubt' | 'data_concern' | 'mixed' | 'missing_reviews' | 'single_review_judge';
 export const FLAG_LABEL: Record<Flag, string> = {
   judge_effect: 'Rank depends on which judges it drew',
   spread: 'Judges disagree',
   near_cut: 'Near the cut line',
-  concern: 'Open source or security concern',
-  privacy_unlikely: 'Data protection fix judged unlikely',
+  readiness_doubt: 'Judge doubts it can be ready or run at CHI',
+  data_concern: 'Judge finds its use of personal data inappropriate',
   mixed: 'Accept and decline both recommended',
   missing_reviews: 'Reviews missing',
   single_review_judge: 'A judge with only one review (not normalised)',
@@ -92,8 +91,8 @@ export function scoreRows(subs: { id: string; target: number }[], reviews: Revie
     if (rs.length < sub.target) flags.push('missing_reviews');
     if (spread !== null && spread > s.spreadThreshold) flags.push('spread');
     if (meanRaw !== null && Math.abs(meanRaw - s.cutLine) <= s.cutBand) flags.push('near_cut');
-    if (rs.some((r) => r.concern)) flags.push('concern');
-    if (rs.some((r) => r.fixable === 'unlikely')) flags.push('privacy_unlikely');
+    if (rs.some((r) => r.readiness?.buildable === 'unlikely' || r.readiness?.support === 'serious')) flags.push('readiness_doubt');
+    if (rs.some((r) => r.readiness?.data === 'no')) flags.push('data_concern');
     if (recommendations.accept && recommendations.decline) flags.push('mixed');
     if (rs.some((r) => (stats.get(r.judgeId)?.n ?? 0) < 2)) flags.push('single_review_judge');
     return { submissionId: sub.id, reviews: rs, target: sub.target, meanRaw, meanZ, spread, recommendations, nominations, flags, rank: null, shift: null };

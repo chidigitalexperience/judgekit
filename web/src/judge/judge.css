@@ -145,10 +145,6 @@
 
 /* Progress and missing answers */
 .jk-progress { margin: 0 0 0.5rem; }
-ul.jk-todo { margin: 0.25rem 0 0.75rem; padding-left: 1.2rem; }
-ul.jk-todo li { padding: 0.125rem 0; font-size: 0.875rem; }
-ul.jk-todo a { text-decoration: none; }
-ul.jk-todo a:hover { text-decoration: underline; }
 .jk-form > .jk-missing, .jk-subcard .jk-missing { border: 2px solid #a36b00 !important; background: #fff8e6 !important; border-radius: var(--r); }
 .jk-subcard .jk-fieldset.jk-missing { padding: 0.5rem; }
 .jk-missing > legend::after, .jk-missing > label::after { content: ' (needed)'; color: #7a5000; font-weight: 600; }

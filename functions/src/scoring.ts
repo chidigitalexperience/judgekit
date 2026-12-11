@@ -11,10 +11,10 @@ export const CRITERIA = [
 export type CriterionKey = (typeof CRITERIA)[number]['key'];
 
 export const RECOMMENDATIONS = ['accept', 'borderline', 'decline'] as const;
-export const PRIVACY = {
-  match: ['yes', 'partly', 'no', 'not_sure'],
-  clear: ['yes', 'partly', 'no'],
-  fixable: ['yes', 'with_work', 'unlikely'],
+export const READINESS = {
+  buildable: ['yes', 'with_work', 'unlikely'],
+  support: ['none', 'minor', 'serious'],
+  data: ['yes', 'concerns', 'no'],
 } as const;
 export const AWARDS = ['ux', 'innovative', 'inclusion'] as const;
 
@@ -22,11 +22,10 @@ export type Review = {
   status: 'draft' | 'submitted';
   scores: Partial<Record<CriterionKey, number>>;
   recommendation?: string | null;
-  privacy?: { match?: string | null; clear?: string | null; fixable?: string | null; notes?: string };
+  readiness?: { buildable?: string | null; support?: string | null; data?: string | null; notes?: string };
   toTeam?: string;
   toChairs?: string;
   awards?: string[];
-  concern?: { has?: boolean; details?: string };
 };
 
 /** Σ (score / 5 × weight), out of 100, one decimal. */
@@ -41,13 +40,12 @@ export function reviewProblems(r: Review): string[] {
   const missing = CRITERIA.filter((c) => !Number.isInteger(r.scores?.[c.key]) || r.scores[c.key]! < 1 || r.scores[c.key]! > 5);
   if (missing.length) out.push(`Score every criterion (${missing.length} missing).`);
   if (!RECOMMENDATIONS.includes(r.recommendation as never)) out.push('Choose an overall recommendation.');
-  for (const [k, values] of Object.entries(PRIVACY)) {
-    if (!(values as readonly string[]).includes(String(r.privacy?.[k as keyof typeof PRIVACY] ?? ''))) {
-      out.push('Answer the three personal data questions.');
+  for (const [k, values] of Object.entries(READINESS)) {
+    if (!(values as readonly string[]).includes(String(r.readiness?.[k as keyof typeof READINESS] ?? ''))) {
+      out.push('Answer the three readiness and personal data questions.');
       break;
     }
   }
   if (!r.toTeam?.trim()) out.push('Add comments for the team.');
-  if (r.concern?.has && !r.concern.details?.trim()) out.push('Describe your open source or security concern.');
   return out;
 }

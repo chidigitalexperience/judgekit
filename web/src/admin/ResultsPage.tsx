@@ -10,7 +10,7 @@ import { DEFAULT_CONSENT, DELIVERY_LABEL, FIELD_LABEL, RUN_LABEL, checklistSugge
 import { useCollection, useDoc, type Row } from './useCollection';
 import { AppIcon } from '../AppIcon';
 import { TeamPage, type TeamView } from '../results/TeamPage';
-import { PRIVACY, RECOMMENDATIONS } from '../judge/rubric';
+import { READINESS, RECOMMENDATIONS } from '../judge/rubric';
 
 const errText = (e: unknown) => (e as { message?: string })?.message?.replace(/^.*?: /, '') ?? String(e);
 const fmt = (v: unknown) => {
@@ -712,7 +712,7 @@ function Answers({ result }: { result: Row }) {
 // ---------------------------------------------------------------- judges' notes (chairs only)
 
 const REC = Object.fromEntries(RECOMMENDATIONS) as Record<string, string>;
-const privacyAnswer = (k: string, v: unknown) => (PRIVACY.find((p) => p.key === k)?.options.find(([o]) => o === v)?.[1] as string | undefined) ?? '—';
+const readinessAnswer = (k: string, v: unknown) => (READINESS.find((p) => p.key === k)?.options.find(([o]) => o === v)?.[1] as string | undefined) ?? '—';
 
 /** What the judges said that the team never sees, beside the checklist: conditions are often in here. */
 function JudgesNotes({ reviews, judgeName }: { reviews: Row[]; judgeName: (id: string) => string }) {
@@ -729,22 +729,16 @@ function JudgesNotes({ reviews, judgeName }: { reviews: Row[]; judgeName: (id: s
               {r.awards?.length ? <span className="small"> · award nomination</span> : null}
             </p>
             <dl className="answers">
-              {PRIVACY.map((p) => (
+              {READINESS.map((p) => (
                 <Fragment key={p.key}>
                   <dt className="small">{p.label}</dt>
-                  <dd>{privacyAnswer(p.key, r.privacy?.[p.key])}</dd>
+                  <dd>{readinessAnswer(p.key, r.readiness?.[p.key])}</dd>
                 </Fragment>
               ))}
-              {r.privacy?.notes?.trim() && (
+              {r.readiness?.notes?.trim() && (
                 <>
-                  <dt className="small">Personal data notes</dt>
-                  <dd className="answer">{r.privacy.notes}</dd>
-                </>
-              )}
-              {r.concern?.has && (
-                <>
-                  <dt className="small">Open source or security concern</dt>
-                  <dd className="answer">{r.concern.details || '—'}</dd>
+                  <dt className="small">Readiness and personal data notes</dt>
+                  <dd className="answer">{r.readiness.notes}</dd>
                 </>
               )}
               {r.toChairs?.trim() && (

@@ -144,7 +144,7 @@ assert.equal(
   await judgePatch(jo, `reviews/${l1.id}`, {
     scores: { ux: 5, novelty: 4, access: 3, relevance: 2, tech: 1 },
     recommendation: 'accept',
-    privacy: { match: 'yes', clear: 'yes', fixable: 'yes', notes: '' },
+    readiness: { buildable: 'yes', support: 'none', data: 'yes', notes: '' },
     toTeam: 'Clear idea, strong fit for CHI.',
   }),
   200,

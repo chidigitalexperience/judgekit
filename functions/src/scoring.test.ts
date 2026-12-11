@@ -5,9 +5,8 @@ const full: Review = {
   status: 'draft',
   scores: { ux: 5, novelty: 4, access: 3, relevance: 2, tech: 1 },
   recommendation: 'accept',
-  privacy: { match: 'yes', clear: 'partly', fixable: 'with_work', notes: '' },
+  readiness: { buildable: 'with_work', support: 'minor', data: 'concerns', notes: '' },
   toTeam: 'Good work.',
-  concern: { has: false, details: '' },
 };
 
 describe('weightedTotal', () => {
@@ -27,12 +26,11 @@ describe('reviewProblems', () => {
     const p = reviewProblems({ status: 'draft', scores: { ux: 3, tech: 7 } });
     expect(p).toContain('Score every criterion (4 missing).');
     expect(p).toContain('Choose an overall recommendation.');
-    expect(p).toContain('Answer the three personal data questions.');
+    expect(p).toContain('Answer the three readiness and personal data questions.');
     expect(p).toContain('Add comments for the team.');
   });
-  it('rejects unknown answers and empty concerns', () => {
-    expect(reviewProblems({ ...full, privacy: { ...full.privacy, fixable: 'maybe' } })).toEqual(['Answer the three personal data questions.']);
+  it('rejects unknown answers and blank comments', () => {
+    expect(reviewProblems({ ...full, readiness: { ...full.readiness, support: 'maybe' } })).toEqual(['Answer the three readiness and personal data questions.']);
     expect(reviewProblems({ ...full, toTeam: '   ' })).toEqual(['Add comments for the team.']);
-    expect(reviewProblems({ ...full, concern: { has: true, details: '' } })).toEqual(['Describe your open source or security concern.']);
   });
 });

@@ -52,10 +52,10 @@ export const RECOMMENDATIONS = [
   ['decline', 'Decline'],
 ] as const;
 
-export const PRIVACY = [
-  { key: 'match', label: 'Does what it stores and shares match the declaration?', options: [['yes', 'Yes'], ['partly', 'Partly'], ['no', 'No'], ['not_sure', 'Not sure']] },
-  { key: 'clear', label: 'Would attendees understand what is collected and why?', options: [['yes', 'Yes'], ['partly', 'Partly'], ['no', 'No']] },
-  { key: 'fixable', label: 'Could it plausibly be adjusted to meet data protection requirements?', options: [['yes', 'Yes'], ['with_work', 'With work'], ['unlikely', 'Unlikely']] },
+export const READINESS = [
+  { key: 'buildable', label: 'Could the parts not built yet be finished in time for CHI 2027 in May?', options: [['yes', 'Yes'], ['with_work', 'With work'], ['unlikely', 'Unlikely']] },
+  { key: 'support', label: 'Do you see problems running or supporting it during the conference?', options: [['none', 'None I can see'], ['minor', 'Minor'], ['serious', 'Serious']] },
+  { key: 'data', label: "Is what it does, or plans to do, with attendees' personal data appropriate?", options: [['yes', 'Yes'], ['concerns', 'Some concerns'], ['no', 'No']] },
 ] as const;
 
 export const AWARDS = [

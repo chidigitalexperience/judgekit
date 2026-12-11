@@ -21,7 +21,7 @@ const review = (taskId: string, scores: ReviewDoc['scores'], extra: Partial<Revi
   status: 'submitted',
   scores,
   recommendation: 'accept',
-  privacy: { match: 'yes', clear: 'yes', fixable: 'unlikely', notes: 'private note' },
+  readiness: { buildable: 'unlikely', support: 'serious', data: 'no', notes: 'private note' },
   toTeam: `Comment ${taskId}`,
   toChairs: 'CONFIDENTIAL',
   awards: ['ux'],

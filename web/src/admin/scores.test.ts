@@ -52,14 +52,14 @@ describe('scoreRows', () => {
 
   it('flags what needs discussion', () => {
     const rs = [
-      r('A', 'j1', 90, { recommendation: 'accept', concern: true }),
-      r('A', 'j2', 50, { recommendation: 'decline', fixable: 'unlikely' }),
+      r('A', 'j1', 90, { recommendation: 'accept' }),
+      r('A', 'j2', 50, { recommendation: 'decline', readiness: { buildable: 'unlikely', support: 'minor', data: 'no' } }),
       r('B', 'j1', 62, { recommendation: 'accept' }),
       r('B', 'j2', 60, { recommendation: 'borderline' }),
       r('C', 'j1', 80),
     ];
     const rows = Object.fromEntries(scoreRows(subs, rs, DEFAULT_SCORE_SETTINGS).map((x) => [x.submissionId, x]));
-    expect(rows.A.flags).toEqual(expect.arrayContaining(['spread', 'concern', 'privacy_unlikely', 'mixed']));
+    expect(rows.A.flags).toEqual(expect.arrayContaining(['spread', 'readiness_doubt', 'data_concern', 'mixed']));
     expect(rows.A.flags).not.toContain('near_cut');
     expect(rows.B.flags).toEqual(['near_cut']);
     expect(rows.C.flags).toEqual(['missing_reviews']);

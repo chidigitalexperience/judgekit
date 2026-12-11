@@ -28,10 +28,10 @@ service cloud.firestore {
     // Upload writes submissions from the admin page; ID counter lives in meta.
     // The showcase fields (freeze, pulled, repin) change only through the
     // chair functions in showcase.ts, which check and log every change.
-    function showcaseFields() {
-      return ['freeze', 'pulled', 'repin'];
-    }
     match /submissions/{id} {
+      function showcaseFields() {
+        return ['freeze', 'pulled', 'repin'];
+      }
       allow read, delete: if isAdmin();
       allow create: if isAdmin() && !request.resource.data.keys().hasAny(showcaseFields());
       allow update: if isAdmin()
@@ -110,30 +110,30 @@ service cloud.firestore {
     // A judge edits only their own draft while the task is open; scores are
     // whole numbers 1-5; status stays draft (submitting is a function).
     match /reviews/{taskId} {
+      function validScores(s) {
+        return s is map
+          && s.keys().hasOnly(['ux', 'novelty', 'access', 'relevance', 'tech'])
+          && (!('ux' in s) || okScore(s.ux))
+          && (!('novelty' in s) || okScore(s.novelty))
+          && (!('access' in s) || okScore(s.access))
+          && (!('relevance' in s) || okScore(s.relevance))
+          && (!('tech' in s) || okScore(s.tech));
+      }
+      function okScore(v) {
+        return v == null || (v is int && v >= 1 && v <= 5);
+      }
       allow read: if isAdmin() || (judgeId() != null && resource.data.judgeId == judgeId());
       allow update: if judgeId() != null
         && resource.data.judgeId == judgeId()
         && resource.data.status == 'draft'
         && request.resource.data.status == 'draft'
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['scores', 'recommendation', 'privacy', 'toTeam', 'toChairs', 'awards', 'concern', 'updatedAt'])
+             .hasOnly(['scores', 'recommendation', 'readiness', 'toTeam', 'toChairs', 'awards', 'updatedAt'])
         && validScores(request.resource.data.scores)
         && (!('toTeam' in request.resource.data) || (request.resource.data.toTeam is string && request.resource.data.toTeam.size() <= 20000))
         && (!('toChairs' in request.resource.data) || (request.resource.data.toChairs is string && request.resource.data.toChairs.size() <= 20000))
         && get(/databases/$(database)/documents/tasks/$(taskId)).data.state == 'open';
       allow create, delete: if false;
-    }
-    function validScores(s) {
-      return s is map
-        && s.keys().hasOnly(['ux', 'novelty', 'access', 'relevance', 'tech'])
-        && (!('ux' in s) || okScore(s.ux))
-        && (!('novelty' in s) || okScore(s.novelty))
-        && (!('access' in s) || okScore(s.access))
-        && (!('relevance' in s) || okScore(s.relevance))
-        && (!('tech' in s) || okScore(s.tech));
-    }
-    function okScore(v) {
-      return v == null || (v is int && v >= 1 && v <= 5);
     }
 
     // Weighted totals: chairs only, never judges.

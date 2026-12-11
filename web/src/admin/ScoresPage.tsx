@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react';
 import { doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { Link } from 'react-router';
 import { auth, db } from '../firebase';
-import { AWARDS, CRITERIA, PRIVACY, RECOMMENDATIONS } from '../judge/rubric';
+import { AWARDS, CRITERIA, READINESS, RECOMMENDATIONS } from '../judge/rubric';
 import { reopenReview } from './callables';
 import { DEFAULT_SCORE_SETTINGS, FLAG_LABEL, OUTCOMES, feedbackCsv, judgeStats, scoreRows, type JudgeStats, type ReviewIn, type Row as ScoreRow, type ScoreSettings } from './scores';
 import { Mk } from './marks';
@@ -12,8 +12,8 @@ import { AppIcon } from '../AppIcon';
 const REC_LABEL = Object.fromEntries(RECOMMENDATIONS) as Record<string, string>;
 const AWARD_LABEL = Object.fromEntries(AWARDS) as Record<string, string>;
 const AWARD_SHORT: Record<string, string> = { ux: 'Best UX', innovative: 'Most innovative', inclusion: 'Inclusion' };
-const PRIVACY_LABEL = (k: string, v: string | null | undefined) => {
-  const g = PRIVACY.find((p) => p.key === k);
+const READINESS_LABEL = (k: string, v: string | null | undefined) => {
+  const g = READINESS.find((p) => p.key === k);
   return (g?.options.find(([o]) => o === v)?.[1] as string | undefined) ?? '—';
 };
 
@@ -54,8 +54,7 @@ export default function ScoresPage() {
       judgeId: t.judgeId,
       total: Number(t.weightedTotal),
       recommendation: rv?.recommendation,
-      fixable: rv?.privacy?.fixable,
-      concern: rv?.concern?.has === true,
+      readiness: rv?.readiness ?? null,
       awards: rv?.awards ?? [],
     };
   });
@@ -326,15 +325,9 @@ function Reviews({ row, reviewOf, judgeName, stats }: { row: ScoreRow; reviewOf:
             </table>
             {(rv?.awards ?? []).length > 0 && <p className="small">Nominated: {rv!.awards.map((a: string) => AWARD_LABEL[a] ?? a).join(', ')}</p>}
             <p className="small">
-              Data matches declaration: {PRIVACY_LABEL('match', rv?.privacy?.match)} · Attendees would understand: {PRIVACY_LABEL('clear', rv?.privacy?.clear)} · Could be adjusted:{' '}
-              {PRIVACY_LABEL('fixable', rv?.privacy?.fixable)}
-              {rv?.privacy?.notes ? ` · ${rv.privacy.notes}` : ''}
+              Unbuilt parts finished by May: {READINESS_LABEL('buildable', rv?.readiness?.buildable)} · Problems running it at CHI: {READINESS_LABEL('support', rv?.readiness?.support)} · Personal data use appropriate: {READINESS_LABEL('data', rv?.readiness?.data)}
+              {rv?.readiness?.notes ? ` · ${rv.readiness.notes}` : ''}
             </p>
-            {rv?.concern?.has && (
-              <p className="warn-line">
-                <Mk m="warning" /> Concern: {rv.concern.details}
-              </p>
-            )}
             <p className="small">
               <strong>For the team</strong>
             </p>

@@ -9,10 +9,10 @@ import { doc, onSnapshot, serverTimestamp, updateDoc, type DocumentData, type Fi
 import { useParams } from 'react-router';
 import { auth, db } from './firebase';
 import { ExtLink, safeHref } from '../admin/ExtLink';
-import { COVERED, dataLine, type Planned } from '../admin/planned';
+import { dataLine, type Planned } from '../admin/planned';
 import { progress } from './progress';
 import { playerFor, type Player } from './video';
-import { AWARDS, CONFLICT_LIST, CRITERIA, INTRO, PRIVACY, RECOMMENDATIONS } from './rubric';
+import { AWARDS, CONFLICT_LIST, CRITERIA, INTRO, READINESS, RECOMMENDATIONS } from './rubric';
 import './judge.css';
 import { AppIcon } from '../AppIcon';
 
@@ -330,7 +330,6 @@ function Conflict({ appName, onCancel, onConfirm }: { appName: string; onCancel:
 }
 
 const KEPT: Record<string, string> = { device: 'This device', team_server: "The team's server", third_party: 'A third-party service', unclear: 'Not clear from the code' };
-const DECLARED: Record<string, string> = { yes: 'Yes', no: 'Not declared', unclear: 'Unclear' };
 
 function videoNote(url: unknown): string {
   const h = (() => {
@@ -545,9 +544,9 @@ function Pack({ submissionId, store = db }: { submissionId: string; store?: Fire
       <div className="jk-card" aria-labelledby="data-title">
         <div className="jk-sechead">
           <h2 id="data-title" className="jk-stephead">
-            Personal data: what it stores and shares
+            Personal data: what it does and plans to do
           </h2>
-          <span className="jk-muted">Team's declaration compared with the automated audit</span>
+          <span className="jk-muted">From the team and the automated audit. Is this appropriate for attendees?</span>
         </div>
         <div className="jk-quote">
           <span className="jk-eyebrow">The team says</span>
@@ -562,7 +561,6 @@ function Pack({ submissionId, store = db }: { submissionId: string; store?: Fire
                   <th scope="col">Data</th>
                   <th scope="col">Where it is kept</th>
                   <th scope="col">Sent to or shared with</th>
-                  <th scope="col">Declared?</th>
                 </tr>
               </thead>
               <tbody>
@@ -574,7 +572,6 @@ function Pack({ submissionId, store = db }: { submissionId: string; store?: Fire
                       {r.kept_detail ? ` (${r.kept_detail})` : ''}
                     </td>
                     <td>{r.sent_to.length ? r.sent_to.join(', ') : 'Not sent'}</td>
-                    <td>{DECLARED[r.declared] ?? r.declared}</td>
                   </tr>
                 ))}
               </tbody>
@@ -590,7 +587,7 @@ function Pack({ submissionId, store = db }: { submissionId: string; store?: Fire
             <ul>
               {a.planned.map((x: Planned, i: number) => (
                 <li key={i}>
-                  <strong>{x.change}</strong> {dataLine(x)} {x.data_added.length > 0 && COVERED[x.covered_by_statement]}
+                  <strong>{x.change}</strong> {dataLine(x)}
                 </li>
               ))}
             </ul>
@@ -605,7 +602,7 @@ function Pack({ submissionId, store = db }: { submissionId: string; store?: Fire
         {dataWorth.map((w, i) => (
           <div key={i} className="jk-callout jk-warn">
             <p>
-              <strong>Worth checking:</strong> {w.summary} Note what you find in the personal data check. A mismatch at this stage is usually fixable.
+              <strong>Worth checking:</strong> {w.summary}
             </p>
           </div>
         ))}
@@ -617,13 +614,12 @@ function Pack({ submissionId, store = db }: { submissionId: string; store?: Fire
 type Draft = {
   scores: Record<string, number | null>;
   recommendation: string | null;
-  privacy: { match: string | null; clear: string | null; fixable: string | null; notes: string };
+  readiness: { buildable: string | null; support: string | null; data: string | null; notes: string };
   toTeam: string;
   toChairs: string;
   awards: string[];
-  concern: { has: boolean; details: string };
 };
-const EMPTY: Draft = { scores: {}, recommendation: null, privacy: { match: null, clear: null, fixable: null, notes: '' }, toTeam: '', toChairs: '', awards: [], concern: { has: false, details: '' } };
+const EMPTY: Draft = { scores: {}, recommendation: null, readiness: { buildable: null, support: null, data: null, notes: '' }, toTeam: '', toChairs: '', awards: [] };
 
 /** `preview` (admin preview): starts empty, never reads or saves a review, cannot submit. */
 function ReviewForm({ taskId, onSubmitted, preview = false }: { taskId: string; onSubmitted: () => void; preview?: boolean }) {
@@ -650,11 +646,10 @@ function ReviewForm({ taskId, onSubmitted, preview = false }: { taskId: string; 
         const seeded: Draft = {
           scores: r.scores ?? {},
           recommendation: r.recommendation ?? null,
-          privacy: { ...EMPTY.privacy, ...(r.privacy ?? {}) },
+          readiness: { ...EMPTY.readiness, ...(r.readiness ?? {}) },
           toTeam: r.toTeam ?? '',
           toChairs: r.toChairs ?? '',
           awards: r.awards ?? [],
-          concern: { ...EMPTY.concern, ...(r.concern ?? {}) },
         };
         latest.current = seeded;
         setD(seeded);
@@ -744,15 +739,16 @@ function ReviewForm({ taskId, onSubmitted, preview = false }: { taskId: string; 
           </details>
         </fieldset>
       ))}
-      {choice('q-recommendation', 'Overall recommendation', RECOMMENDATIONS, d.recommendation, (v) => change({ recommendation: v }))}
-
       <div className="jk-subcard">
-        <h3>Personal data check</h3>
-        <p className="jk-muted">Not scored. A prototype does not need to meet CHI's data protection requirements yet; tell us whether it could plausibly be adjusted to.</p>
-        {PRIVACY.map((g) => choice(`q-privacy-${g.key}`, g.label, g.options, d.privacy[g.key], (v) => change({ privacy: { ...d.privacy, [g.key]: v } })))}
+        <h3>Readiness and personal data</h3>
+        <p className="jk-muted">
+          Not scored. Think about what is still simulated or only planned, and about running it at CHI: thousands of attendees on venue wifi, servers and their costs, and the team on hand to fix
+          problems during the week. For personal data, judge whether what the app does or plans to do is appropriate for attendees; the chairs check data protection requirements with the team.
+        </p>
+        {READINESS.map((g) => choice(`q-readiness-${g.key}`, g.label, g.options, d.readiness[g.key], (v) => change({ readiness: { ...d.readiness, [g.key]: v } })))}
         <div className="jk-field">
-          <label htmlFor="privacy-notes">Privacy notes for the chairs (optional)</label>
-          <textarea id="privacy-notes" rows={3} value={d.privacy.notes} onChange={(e) => change({ privacy: { ...d.privacy, notes: e.target.value } })} />
+          <label htmlFor="readiness-notes">Notes for the chairs on readiness or personal data (optional)</label>
+          <textarea id="readiness-notes" rows={3} value={d.readiness.notes} onChange={(e) => change({ readiness: { ...d.readiness, notes: e.target.value } })} />
         </div>
       </div>
 
@@ -763,7 +759,7 @@ function ReviewForm({ taskId, onSubmitted, preview = false }: { taskId: string; 
       </div>
       <div className="jk-field">
         <label htmlFor="to-chairs">Confidential comments for the chairs</label>
-        <span className="jk-muted">Never shown to the team.</span>
+        <span className="jk-muted">Never shown to the team. Raise any open source or security concern here.</span>
         <textarea id="to-chairs" rows={3} value={d.toChairs} onChange={(e) => change({ toChairs: e.target.value })} />
       </div>
       <fieldset className="jk-fieldset">
@@ -775,17 +771,7 @@ function ReviewForm({ taskId, onSubmitted, preview = false }: { taskId: string; 
           </label>
         ))}
       </fieldset>
-      <div>
-        <label className="jk-check">
-          <input type="checkbox" checked={d.concern.has} onChange={(e) => change({ concern: { ...d.concern, has: e.target.checked } })} />I have a concern about open source or security
-        </label>
-        {d.concern.has && (
-          <div className={`jk-field${mark('concern-details')}`}>
-            <label htmlFor="concern-details">What is the concern?</label>
-            <textarea id="concern-details" rows={3} value={d.concern.details} onChange={(e) => change({ concern: { ...d.concern, details: e.target.value } })} />
-          </div>
-        )}
-      </div>
+      {choice('q-recommendation', 'Overall recommendation', RECOMMENDATIONS, d.recommendation, (v) => change({ recommendation: v }))}
       {err && (
         <p className="jk-error" role="alert">
           {err}
@@ -798,27 +784,10 @@ function ReviewForm({ taskId, onSubmitted, preview = false }: { taskId: string; 
           </strong>
           {prog.missing.length === 0 && ': ready to submit.'}
         </p>
-        {prog.missing.length > 0 && (
-          <div className={tried ? 'jk-callout jk-warn' : ''}>
-            <p className="jk-muted">{tried ? 'Answer these before you submit:' : 'Still to answer:'}</p>
-            <ul className="jk-todo">
-              {prog.missing.map((m) => (
-                <li key={m.id}>
-                  <a
-                    href={`#${m.id}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      const el = document.getElementById(m.id);
-                      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                      (el?.matches('textarea') ? el : el?.querySelector<HTMLElement>('button, textarea'))?.focus({ preventScroll: true });
-                    }}
-                  >
-                    {m.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
+        {tried && prog.missing.length > 0 && (
+          <p className="jk-callout jk-warn">
+            {prog.missing.length === 1 ? 'One question still needs an answer' : `${prog.missing.length} questions still need an answer`}: they are marked “needed” above.
+          </p>
         )}
         <button
           type="button"
@@ -828,6 +797,9 @@ function ReviewForm({ taskId, onSubmitted, preview = false }: { taskId: string; 
           onClick={async () => {
             if (prog.missing.length) {
               setTried(true);
+              const el = document.getElementById(prog.missing[0].id);
+              el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              (el?.matches('textarea') ? el : el?.querySelector<HTMLElement>('button, textarea'))?.focus({ preventScroll: true });
               return;
             }
             setBusy(true);
@@ -882,19 +854,17 @@ function Submitted({ taskId }: { taskId: string }) {
                   <dd>{r.scores?.[c.key] ?? '—'} / 5</dd>
                 </Fragment>
               ))}
-              <dt>Overall recommendation</dt>
-              <dd>{label(RECOMMENDATIONS, r.recommendation)}</dd>
             </dl>
-            <h3>Personal data check</h3>
+            <h3>Readiness and personal data</h3>
             <dl className="jk-done-list">
-              {PRIVACY.map((g) => (
+              {READINESS.map((g) => (
                 <Fragment key={g.key}>
                   <dt>{g.label}</dt>
-                  <dd>{label(g.options, r.privacy?.[g.key])}</dd>
+                  <dd>{label(g.options, r.readiness?.[g.key])}</dd>
                 </Fragment>
               ))}
             </dl>
-            {r.privacy?.notes && <p className="jk-pre">{r.privacy.notes}</p>}
+            {r.readiness?.notes && <p className="jk-pre">{r.readiness.notes}</p>}
             <h3>Comments for the team</h3>
             <p className="jk-pre">{r.toTeam || '—'}</p>
             {r.toChairs && (
@@ -908,11 +878,8 @@ function Submitted({ taskId }: { taskId: string }) {
                 <strong>Nominated for:</strong> {(r.awards as string[]).map((a) => label(AWARDS, a)).join(', ')}
               </p>
             )}
-            {r.concern?.has && (
-              <p>
-                <strong>Open source or security concern:</strong> {r.concern.details}
-              </p>
-            )}
+            <h3>Overall recommendation</h3>
+            <p>{label(RECOMMENDATIONS, r.recommendation)}</p>
           </>
         )}
       </div>
