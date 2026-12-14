@@ -41,7 +41,7 @@ describe('plan', () => {
   const subs = ['DX-001', 'DX-002', 'DX-003', 'DX-004'].map((id) => S(id));
 
   it('fills every target with one technical and one UX/accessibility judge, evenly', () => {
-    const r = plan(subs, judges, []);
+    const r = plan(subs, judges.filter((j) => j.id !== 'o1'), []);
     expect(r.unfilled).toEqual([]);
     expect(r.noMix).toEqual([]);
     expect(r.proposals).toHaveLength(8);
@@ -73,6 +73,22 @@ describe('plan', () => {
   it('refuses a pin against a recorded conflict', () => {
     const r = plan([S('DX-001')], [J('a', ['technical'], { conflicts: ['DX-001'] })], [], [{ submissionId: 'DX-001', judgeId: 'a' }]);
     expect(r.pinErrors).toEqual([{ submissionId: 'DX-001', judgeId: 'a', why: 'conflict recorded' }]);
+  });
+
+  it('gives every judge one task before anyone gets a second', () => {
+    const many = [
+      ...['a', 'b', 'c', 'd'].map((id) => J(id, ['technical', 'ux'])),
+      ...['e', 'f', 'g', 'h', 'i', 'k'].map((id) => J(id, ['technical'])),
+      ...['l', 'm', 'n', 'p', 'q', 'r'].map((id) => J(id, ['ux'])),
+      J('o', []),
+    ];
+    const r = plan(['DX-001', 'DX-002', 'DX-003', 'DX-004', 'DX-005', 'DX-006', 'DX-007', 'DX-008'].map((id) => S(id)), many, []);
+    expect(r.proposals).toHaveLength(16);
+    expect(Object.keys(r.load)).toHaveLength(16);
+    expect(Math.max(...Object.values(r.load))).toBe(1);
+    const r2 = plan(['DX-001', 'DX-002', 'DX-003', 'DX-004', 'DX-005', 'DX-006', 'DX-007', 'DX-008', 'DX-009'].map((id) => S(id)), many, []);
+    expect(Object.keys(r2.load)).toHaveLength(17);
+    expect(Math.min(...Object.values(r2.load))).toBe(1);
   });
 
   it('is deterministic', () => expect(plan(subs, judges, [])).toEqual(plan(subs, judges, [])));

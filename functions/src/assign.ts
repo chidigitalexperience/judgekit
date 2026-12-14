@@ -5,8 +5,8 @@
 // free text), no judge over their maximum load, no judge twice on one
 // submission. Chairs can pin a pairing (overrides institution and load, never
 // a recorded conflict) or block one.
-// Soft goals, in order: one technical and one UX or accessibility judge per
-// submission, then even load.
+// Soft goals, in order: even load (no judge gets a second task while another
+// has none), then one technical and one UX or accessibility judge per submission.
 
 export type Judge = { id: string; name?: string; tags: string[]; institution?: string; conflicts?: string[]; maxLoad: number; inactive?: boolean };
 export type Sub = { id: string; members?: { name: string; affiliation: string | null }[]; target: number };
@@ -123,7 +123,9 @@ export function plan(subs: Sub[], judges: Judge[], tasks: Task[], pins: Pair[] =
           n: load.get(j.id) ?? 0,
           tie: hash(key(s.id, j.id)),
         }))
-        .sort((a, b) => b.role - a.role || a.ratio - b.ratio || a.n - b.n || a.tie - b.tie)[0];
+        // Spread first (decided 14 Dec): every judge gets one before anyone gets
+        // another; the technical/UX mix then picks among the least loaded.
+        .sort((a, b) => a.n - b.n || b.role - a.role || a.ratio - b.ratio || a.tie - b.tie)[0];
       if (best) add(s, best.j);
     }
   }
