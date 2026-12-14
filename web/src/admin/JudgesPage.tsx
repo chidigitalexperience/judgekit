@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { addDoc, collection, deleteField, doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
-import { DEFAULT_SETTINGS, taskEmail, type JudgingSettings, type TaskLine } from './emails';
+import { DEFAULT_SETTINGS, mergeCsv, taskEmail, type JudgingSettings, type TaskLine } from './emails';
 import { Mk, type Mark } from './marks';
 import { DEFAULT_MAX_LOAD, TAGS, TAG_LABEL, parseRoster, type JudgeInput } from './roster';
 import { useCollection, useDoc, type Row } from './useCollection';
@@ -31,6 +31,8 @@ export default function JudgesPage() {
   const settingsDoc = useDoc('config/judging');
   const [open, setOpen] = useState<string | null>(null);
   const [justSent, setJustSent] = useState<string[]>([]);
+  // What the last download held: judge id → the task ids its email listed.
+  const [exported, setExported] = useState<{ id: string; ids: string[] }[] | null>(null);
   if (!judges || !tasks || !links || !subs || settingsDoc === undefined) return <p>Loading…</p>;
   const settings: JudgingSettings = { ...DEFAULT_SETTINGS, ...(settingsDoc ?? {}) };
   const appName = new Map(subs.map((s) => [s.id, String(s.app_name ?? '')]));
@@ -44,6 +46,34 @@ export default function JudgesPage() {
   const inactive = judges.filter((j) => j.inactive);
   const toSend = active.filter((j) => unsentOf(j).length > 0);
   const hasTasks = tasks.some((t) => t.state !== 'cancelled');
+
+  function downloadMerge() {
+    const csv = mergeCsv(toSend.map((j) => ({ name: j.name, email: j.email, draft: taskEmail(j.name, openTasksOf(j.id).map(lineOf), settings) })));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `task-emails-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setExported(toSend.map((j) => ({ id: j.id, ids: openTasksOf(j.id).map((t) => t.id) })));
+  }
+
+  /** Mark sent only what the downloaded file held, so a task added since stays unsent. */
+  async function markExportedSent() {
+    if (!exported) return;
+    const at = new Date().toISOString();
+    for (const e of exported) {
+      const j = judges!.find((x) => x.id === e.id);
+      if (!j) continue;
+      await updateDoc(doc(db, 'judges', j.id), {
+        emailedAt: at,
+        emailedBy: who(),
+        emailedTaskIds: [...new Set([...(j.emailedTaskIds ?? []), ...e.ids])],
+        lastSend: { at: j.emailedAt ?? null, by: j.emailedBy ?? null, ids: j.emailedTaskIds ?? [] },
+      });
+    }
+    setJustSent((l) => [...l, ...exported.map((e) => e.id)]);
+    setExported(null);
+  }
 
   const roster = (list: Row[]) => (
     <table className="grid">
@@ -135,7 +165,23 @@ export default function JudgesPage() {
               <Mk m="passed" /> Every judge with open tasks has been emailed their links.
             </p>
           ) : (
-            toSend.map((j) => <SendRow key={j.id} onSent={() => setJustSent((l) => [...l, j.id])} judge={j} unsent={unsentOf(j)} open={openTasksOf(j.id)} lineOf={lineOf} settings={settings} />)
+            <>
+              <div className="merge-bar">
+                <p>
+                  <button onClick={downloadMerge}>Download all {toSend.length} as CSV for mail merge</button>{' '}
+                  <span className="small">One row per judge: name, first_name, email, subject, body. It holds every judge's personal links: keep it on your machine and delete it after sending.</span>
+                </p>
+                {exported && (
+                  <p role="status">
+                    Downloaded {exported.length} email{exported.length === 1 ? '' : 's'}. Once the merge has sent them:{' '}
+                    <button className="primary" onClick={markExportedSent}>
+                      Mark all {exported.length} sent
+                    </button>
+                  </p>
+                )}
+              </div>
+              {toSend.map((j) => <SendRow key={j.id} onSent={() => setJustSent((l) => [...l, j.id])} judge={j} unsent={unsentOf(j)} open={openTasksOf(j.id)} lineOf={lineOf} settings={settings} />)}
+            </>
           )}
         </section>
       )}

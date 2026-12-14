@@ -1,6 +1,8 @@
 // Email drafts. The app sends nothing: a chair copies these into Outlook and
 // sends them from the competition address.
 
+import { csvCell } from './scores';
+
 export type JudgingSettings = { siteUrl: string; deadline: string; fromAddress: string; signature: string };
 export const DEFAULT_SETTINGS: JudgingSettings = {
   siteUrl: 'https://judge.chidigitalexperience.org',
@@ -36,6 +38,19 @@ Please do not forward this email: the links are personal to you.
 With thanks,
 ${s.signature}`;
   return { subject, body };
+}
+
+export type MergeRow = { name: string; email: string; draft: { subject: string; body: string } };
+
+/**
+ * Task emails as one CSV for a Word/Outlook mail merge: one row per judge.
+ * Holds every judge's personal links, so it is for the chair's machine only.
+ */
+export function mergeCsv(rows: MergeRow[]): string {
+  const head = ['name', 'first_name', 'email', 'subject', 'body'];
+  const lines = rows.map((r) => [r.name, first(r.name), r.email, r.draft.subject, r.draft.body.replace(/\r?\n/g, '\r\n')].map(csvCell).join(','));
+  // BOM so Excel opens UTF-8 names correctly.
+  return '\ufeff' + [head.join(','), ...lines].join('\r\n') + '\r\n';
 }
 
 export function reminderEmail(judgeName: string, open: TaskLine[], s: JudgingSettings) {
