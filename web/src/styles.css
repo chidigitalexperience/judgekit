@@ -174,6 +174,9 @@ td.over { color: var(--error); font-weight: 700; }
 .judge-panel ul.lines { list-style: none; padding: 0; margin: 0 0 0.5rem; }
 .judge-panel ul.lines li { display: flex; gap: 0.5rem; align-items: center; padding: 0.15rem 0; }
 .add-judges textarea { width: 100%; max-width: 50rem; font: inherit; }
+.email-text label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.9rem; margin-bottom: 0.75rem; max-width: 50rem; }
+.email-text input, .email-text textarea { font: inherit; min-height: 36px; }
+.email-text .notice { max-width: 50rem; }
 details.history > *:not(summary) { margin-top: 0.75rem; }
 .sent-note { display: flex; gap: 0.5rem; align-items: center; margin: 0 0 0.5rem; }
 

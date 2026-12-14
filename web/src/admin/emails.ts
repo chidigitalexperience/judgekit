@@ -3,7 +3,15 @@
 
 import { csvCell } from './scores';
 
-export type JudgingSettings = { siteUrl: string; deadline: string; fromAddress: string; signature: string };
+export type JudgingSettings = {
+  siteUrl: string;
+  deadline: string;
+  fromAddress: string;
+  signature: string;
+  /** Chair-edited task email; empty or missing means the default text. */
+  taskSubject?: string;
+  taskBody?: string;
+};
 export const DEFAULT_SETTINGS: JudgingSettings = {
   siteUrl: 'https://judge.chidigitalexperience.org',
   deadline: '15 January 2027',
@@ -16,16 +24,14 @@ export type TaskLine = { submissionId: string; appName: string; url: string };
 const first = (name: string) => name.trim().split(/\s+/)[0] || name;
 const lines = (tasks: TaskLine[]) => tasks.map((t) => `- ${t.submissionId} ${t.appName}: ${t.url}`).join('\n');
 
-export function taskEmail(judgeName: string, tasks: TaskLine[], s: JudgingSettings) {
-  const n = tasks.length;
-  const subject = `CHI 2027 Digital Experience Competition: your judging task${n === 1 ? '' : 's'}`;
-  const body = `Dear ${first(judgeName)},
+export const DEFAULT_TASK_SUBJECT = 'CHI 2027 Digital Experience Competition: your judging task{s}';
+export const DEFAULT_TASK_BODY = `Dear {first_name},
 
-Thank you for judging the CHI 2027 Digital Experience Competition. You have ${n === 1 ? 'one entry' : `${n} entries`} to review. Each link below is yours alone and opens the entry with its review form:
+Thank you for judging the CHI 2027 Digital Experience Competition. You have {entries} to review. Each link below is yours alone and opens the entry with its review form:
 
-${lines(tasks)}
+{tasks}
 
-Please submit your review${n === 1 ? '' : 's'} by ${s.deadline}. Your work is saved as you go, so you can come back to a link at any time.
+Please submit your review{s} by {deadline}. Your work is saved as you go, so you can come back to a link at any time.
 
 Each link's page explains the criteria, what each score means, and how to review the entry.
 
@@ -36,8 +42,46 @@ If you are in mainland China, some links (including YouTube and Google Drive vid
 Please do not forward this email: the links are personal to you.
 
 With thanks,
-${s.signature}`;
-  return { subject, body };
+{signature}`;
+
+/** Placeholders a chair can use in the task email, with what each becomes. */
+export const TASK_PLACEHOLDERS: [string, string][] = [
+  ['first_name', "the judge's first name"],
+  ['name', "the judge's full name"],
+  ['entries', '"one entry" or "3 entries"'],
+  ['count', 'the number of entries'],
+  ['s', '"s" when there is more than one entry, else nothing'],
+  ['tasks', 'the list of entries and their links (required)'],
+  ['deadline', 'the review deadline'],
+  ['signature', 'the signature'],
+];
+const KNOWN = new Set(TASK_PLACEHOLDERS.map(([k]) => k));
+
+const fill = (template: string, vars: Record<string, string>) => template.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? vars[k] : m));
+
+/** What is wrong with an edited task email, worded for the chair. Empty when fine. */
+export function templateProblems(subject: string, body: string): string[] {
+  const out: string[] = [];
+  if (!subject.trim()) out.push('The subject is empty.');
+  if (!/\{tasks\}/.test(body)) out.push('The text needs {tasks}, or judges get no links.');
+  const unknown = [...new Set([...`${subject}\n${body}`.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).filter((k) => !KNOWN.has(k)))];
+  if (unknown.length) out.push(`Not a placeholder, so it would be sent as written: ${unknown.map((k) => `{${k}}`).join(', ')}.`);
+  return out;
+}
+
+export function taskEmail(judgeName: string, tasks: TaskLine[], s: JudgingSettings) {
+  const n = tasks.length;
+  const vars: Record<string, string> = {
+    first_name: first(judgeName),
+    name: judgeName.trim(),
+    entries: n === 1 ? 'one entry' : `${n} entries`,
+    count: String(n),
+    s: n === 1 ? '' : 's',
+    tasks: lines(tasks),
+    deadline: s.deadline,
+    signature: s.signature,
+  };
+  return { subject: fill(s.taskSubject?.trim() || DEFAULT_TASK_SUBJECT, vars), body: fill(s.taskBody?.trim() ? s.taskBody : DEFAULT_TASK_BODY, vars) };
 }
 
 export type MergeRow = { name: string; email: string; draft: { subject: string; body: string } };

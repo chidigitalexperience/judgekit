@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { addDoc, collection, deleteField, doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
-import { DEFAULT_SETTINGS, mergeCsv, taskEmail, type JudgingSettings, type TaskLine } from './emails';
+import { DEFAULT_SETTINGS, DEFAULT_TASK_BODY, DEFAULT_TASK_SUBJECT, TASK_PLACEHOLDERS, mergeCsv, taskEmail, templateProblems, type JudgingSettings, type TaskLine } from './emails';
 import { Mk, type Mark } from './marks';
 import { DEFAULT_MAX_LOAD, TAGS, TAG_LABEL, parseRoster, type JudgeInput } from './roster';
 import { useCollection, useDoc, type Row } from './useCollection';
@@ -185,6 +185,11 @@ export default function JudgesPage() {
           )}
         </section>
       )}
+
+      <details className="history">
+        <summary>Edit the email text{settings.taskBody?.trim() || settings.taskSubject?.trim() ? ' (edited)' : ''}</summary>
+        <EmailText value={settings} sample={toSend[0] ? { name: toSend[0].name, tasks: openTasksOf(toSend[0].id).map(lineOf) } : undefined} />
+      </details>
 
       <h2>Roster</h2>
       {active.length === 0 ? <p className="muted">No judges yet. Add them below.</p> : roster(active)}
@@ -432,13 +437,83 @@ function Settings({ value }: { value: JudgingSettings }) {
       <div>
         <button
           onClick={async () => {
-            await setDoc(doc(db, 'config/judging'), s, { merge: true });
+            const { siteUrl, deadline, fromAddress, signature } = s;
+            await setDoc(doc(db, 'config/judging'), { siteUrl, deadline, fromAddress, signature }, { merge: true });
             setSaved(true);
           }}
         >
           Save settings
         </button>{' '}
         {saved && <span className="small">Saved.</span>}
+      </div>
+    </div>
+  );
+}
+
+/** The task email's subject and text, with placeholders and a preview. */
+function EmailText({ value, sample }: { value: JudgingSettings; sample?: { name: string; tasks: TaskLine[] } }) {
+  const [subject, setSubject] = useState(value.taskSubject?.trim() || DEFAULT_TASK_SUBJECT);
+  const [body, setBody] = useState(value.taskBody?.trim() ? value.taskBody : DEFAULT_TASK_BODY);
+  const [msg, setMsg] = useState<string | null>(null);
+  const problems = templateProblems(subject, body);
+  const blocking = !subject.trim() || !/\{tasks\}/.test(body);
+  const ex = sample ?? {
+    name: 'Ada Lovelace',
+    tasks: [
+      { submissionId: 'DX-001', appName: 'Example App', url: `${value.siteUrl}/t/…` },
+      { submissionId: 'DX-002', appName: 'Another App', url: `${value.siteUrl}/t/…` },
+    ],
+  };
+  const preview = taskEmail(ex.name, ex.tasks, { ...value, taskSubject: subject, taskBody: body });
+  const isDefault = subject === DEFAULT_TASK_SUBJECT && body === DEFAULT_TASK_BODY;
+  async function save() {
+    // Store nothing when it matches the default, so later changes to the default still apply.
+    await setDoc(doc(db, 'config/judging'), isDefault ? { taskSubject: deleteField(), taskBody: deleteField() } : { taskSubject: subject, taskBody: body }, { merge: true });
+    setMsg('Saved. Every draft, copy button and CSV download now uses this text.');
+  }
+  return (
+    <div className="email-text">
+      <p className="small">
+        Words in braces are filled in for each judge:{' '}
+        {TASK_PLACEHOLDERS.map(([k, what], i) => (
+          <span key={k}>
+            {i > 0 && '; '}
+            <code>{`{${k}}`}</code> {what}
+          </span>
+        ))}
+        .
+      </p>
+      <label>
+        Subject <input value={subject} onChange={(e) => (setSubject(e.target.value), setMsg(null))} />
+      </label>
+      <label>
+        Text <textarea rows={22} value={body} onChange={(e) => (setBody(e.target.value), setMsg(null))} />
+      </label>
+      {problems.length > 0 && (
+        <ul className="notice">
+          {problems.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      )}
+      <p>
+        <button className="primary" onClick={save} disabled={blocking}>
+          Save email text
+        </button>{' '}
+        <button disabled={isDefault} onClick={() => (setSubject(DEFAULT_TASK_SUBJECT), setBody(DEFAULT_TASK_BODY), setMsg(null))}>
+          Back to the default text
+        </button>{' '}
+        {msg && (
+          <span className="small" role="status">
+            {msg}
+          </span>
+        )}
+      </p>
+      <div className="draft">
+        <p className="small">
+          <strong>Preview{sample ? ` for ${sample.name}` : ' (example judge)'}. Subject:</strong> {preview.subject}
+        </p>
+        <pre>{preview.body}</pre>
       </div>
     </div>
   );
