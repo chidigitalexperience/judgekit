@@ -33,6 +33,7 @@ The build brief lives in the sibling folder `../judgekit-brief` (spec, rubric, d
 - `npm run test:assign-e2e`: dry run, confirm (tasks + links), stale-pair re-check and cancel against the emulators
 - `npm run test:judge-e2e`: judge flow against the emulators: openTask (only lastOpenedAt changes), custom-token sign-in, start, autosave under the rules, submit (total hidden from the judge), chair reopen, return, closed judging
 - Video workflow (Actions > video): copies walkthrough videos hosted on Google Drive (file links only, not folders) for the judge page; `audit/video.mjs`, ffmpeg in a pinned container built from `audit/docker/ffmpeg.Dockerfile` (`SCAN_DOCKER=false` uses ffmpeg on PATH). Copies are served at `/videos/{id}/{sha}.mp4|.jpg`: Hosting does not pass `Range` to functions, so the function sends the whole file (≤ 30 MiB) and the Hosting CDN answers byte ranges
+- `node scripts/set-icons.mjs <folder> [--dry-run]`: chair tool to set entry icons by hand (one image per entry, named by ID, e.g. `DX-019.png`) when a team's icon link was not an image. Uses gcloud application-default credentials and macOS `sips`
 - `cd functions && npm test`: intake, audit and assignment logic unit tests
 - `cd web && npm test`: import, hurdle, roster, email and score logic tests
 - `cd web && npm run dev`: admin app against the emulators (`.env.development`)
