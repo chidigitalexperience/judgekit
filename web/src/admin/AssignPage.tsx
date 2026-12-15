@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, updateDoc, writeBatch } from 'firebase/firestore';
 import { Link } from 'react-router';
 import { db } from '../firebase';
 import { cancelTask, confirmAssignment, planAssignment, type Pair, type PlanResult } from './callables';
@@ -73,6 +73,23 @@ export default function AssignPage() {
       setBusy(false);
     }
   }
+  /** Set every ready entry's target at once, then re-plan if a plan is showing. */
+  async function setAll(n: 2 | 3) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const b = writeBatch(db);
+      for (const s of ready) b.update(doc(db, 'submissions', s.id), { reviewTarget: n });
+      await b.commit();
+    } catch (err) {
+      setMsg((err as Error).message);
+      setBusy(false);
+      return;
+    }
+    // replan sets and clears busy itself.
+    if (plan) await replan();
+    else setBusy(false);
+  }
   const keep = (p: Pair) => {
     const kept = pins.some((x) => same(x, p));
     const next = kept ? pins.filter((x) => !same(x, p)) : [...pins, p];
@@ -116,6 +133,18 @@ export default function AssignPage() {
           No entries are ready yet. Decide them on <Link to="/admin/hurdles">Hurdles</Link>.
         </p>
       ) : (
+        <>
+        <p className="small">
+          Judges wanted for every entry:{' '}
+          <span className="seg" role="group" aria-label="Judges wanted for every entry">
+            {([2, 3] as const).map((n) => (
+              <button key={n} disabled={busy} aria-pressed={ready.every((s) => (s.reviewTarget === 3 ? 3 : 2) === n)} onClick={() => setAll(n)}>
+                {n}
+              </button>
+            ))}
+          </span>{' '}
+          You can still change single entries below.
+        </p>
         <table className="grid assign">
           <thead>
             <tr>
@@ -245,6 +274,7 @@ export default function AssignPage() {
             })}
           </tbody>
         </table>
+        </>
       )}
 
       {plan && (
