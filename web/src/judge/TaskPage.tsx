@@ -205,28 +205,33 @@ function TaskBar({ index, count, deadline, canReport, onReport, next }: { index:
   ProgressContext.set = setProg;
   return (
     <div className="jk-taskbar">
+      {/* One row on wide screens. On phones (judge.css) the info row scrolls away and only the status row stays pinned. */}
       <div className="jk-wrap jk-taskbar-in">
-        {count > 0 && <span className="jk-strong">Task {index + 1} of {count}</span>}
-        {next && <a href={taskPath(next)}>Next task →</a>}
-        {deadline && <span className="jk-muted">Reviews due {deadline}</span>}
-        {prog && (
-          <span>
-            <span className="jk-strong">
-              {prog.done} of {prog.total} answered
-            </span>{' '}
-            · <a href="#review-title">Jump to review ↓</a>
-          </span>
-        )}
-        {canReport && (
-          <span className="jk-taskbar-end">
-            <span className="jk-muted" aria-live="polite">
-              {label}
-            </span>
-            <button type="button" className="jk-linkbtn jk-quiet-danger" onClick={onReport}>
+        <div className="jk-taskbar-info">
+          {count > 0 && <span className="jk-strong">Task {index + 1} of {count}</span>}
+          {next && <a href={taskPath(next)}>Next task →</a>}
+          {deadline && <span className="jk-muted">Reviews due {deadline}</span>}
+          {canReport && (
+            <button type="button" className="jk-linkbtn jk-quiet-danger jk-report" onClick={onReport}>
               Report a conflict
             </button>
-          </span>
-        )}
+          )}
+        </div>
+        <div className="jk-taskbar-status">
+          {prog && (
+            <span>
+              <span className="jk-strong">
+                {prog.done} of {prog.total} answered
+              </span>{' '}
+              · <a href="#review-title">Jump to review ↓</a>
+            </span>
+          )}
+          {canReport && (
+            <span className="jk-muted jk-savestate" aria-live="polite">
+              {label}
+            </span>
+          )}
+        </div>
       </div>
     </div>
   );

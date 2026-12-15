@@ -37,7 +37,20 @@
 
 .jk-taskbar { background: #fff; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
 .jk-taskbar-in { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; padding-block: 0.5rem; }
-.jk-taskbar-end { margin-left: auto; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+/* Wide screens: info and status flow as one row, save state and "Report a conflict" at the right. */
+.jk-taskbar-info, .jk-taskbar-status { display: contents; }
+.jk-savestate { margin-left: auto; order: 1; }
+.jk-report { order: 2; }
+/* Phones: only the status row (progress, save state) stays pinned; the rest scrolls away with the page. */
+@media (max-width: 40rem) {
+  .jk-taskbar, .jk-taskbar-in { display: contents; }
+  .jk-taskbar-info, .jk-taskbar-status { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; padding: 0.25rem 1rem; background: #fff; font-size: 0.875rem; }
+  .jk-taskbar-info { border-bottom: 1px solid var(--border); }
+  .jk-taskbar-info .jk-linkbtn { min-height: 36px; }
+  .jk-taskbar-status { position: sticky; top: 0; z-index: 10; justify-content: space-between; border-bottom: 1px solid var(--border); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06); }
+  .jk-taskbar-info:empty, .jk-taskbar-status:empty { display: none; }
+  .jk-savestate { margin-left: 0; }
+}
 .jk-linkbtn.jk-quiet-danger { color: var(--danger); text-decoration: none; }
 .jk-linkbtn.jk-quiet-danger:hover { text-decoration: underline; }
 
@@ -113,7 +126,9 @@
 .jk-field label { font-weight: 600; }
 .jk textarea { width: 100%; font: inherit; padding: 0.5rem; border: 1px solid var(--muted); border-radius: var(--r); resize: vertical; }
 .jk-check { display: flex; gap: 0.5rem; align-items: center; min-height: 44px; }
-.jk-check input { width: 1.25rem; height: 1.25rem; }
+.jk-check input { width: 1.25rem; height: 1.25rem; flex: none; }
+.jk-check:has(input) { align-items: flex-start; padding-block: 0.6rem; }
+.jk-check:has(input) input { margin-top: 0.1rem; }
 
 .jk-tasks { list-style: none; margin: 0 0 0.75rem; padding: 0; }
 .jk-tasks li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border); }

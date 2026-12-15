@@ -55,3 +55,10 @@
 .jk .tp-card > details > summary .tp-tags { margin-left: auto; }
 .jk .tp-card > details > summary:focus-visible { outline: 3px solid var(--yellow); outline-offset: 4px; border-radius: var(--r); }
 .jk .tp-card > details[open] > summary { margin-bottom: 0.75rem; }
+
+/* Phones: status word above the item, so the text gets the full width. */
+@media (max-width: 40rem) {
+  .tp-row { flex-direction: column; gap: 0.35rem; }
+  .tp-row > .tp-status { min-width: 0; }
+  .tp-shot { flex-direction: column; gap: 0.5rem; }
+}
