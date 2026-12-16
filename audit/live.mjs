@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Live-app job (GitHub Actions): Playwright opens each submission's app URL,
 // records every network request, runs axe-core and Lighthouse, checks
-// security headers and takes a screenshot.
+// security headers and takes a desktop screenshot, plus a full-screen phone
+// screenshot (iPhone 15 size, 1179×2556) that the showcase can use.
 //
 // This runs in a PUBLIC repository's Actions: logs show submission IDs and
 // counts only, never app URLs or hosts.
@@ -15,7 +16,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
+import { chromium, devices } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
 import { api as client, artifactList, logUrl, runId as makeRunId, scrub, uploadArtifacts } from './lib.mjs';
 import { assertPublicUrl, isTracker, siteOf } from './hosts.mjs';
@@ -31,6 +32,26 @@ const HEADERS = ['strict-transport-security', 'content-security-policy', 'x-fram
 
 const assertPublic = (url) => assertPublicUrl(url, ALLOW_PRIVATE);
 
+// iPhone 15 with the whole screen as viewport (no Safari bars), so the image
+// matches a phone screenshot a team would upload.
+const PHONE = { ...devices['iPhone 15'], viewport: { width: 393, height: 852 } };
+delete PHONE.defaultBrowserType;
+
+/** Full-screen phone screenshot of the app's first screen. Throws on failure. */
+async function phoneShot(browser, url, path) {
+  await assertPublic(url);
+  const context = await browser.newContext({ ...PHONE, ignoreHTTPSErrors: false });
+  try {
+    const page = await context.newPage();
+    await page.goto(url, { waitUntil: 'load', timeout: 45_000 });
+    await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});
+    await page.waitForTimeout(1500); // let entry animations and fonts settle
+    await page.screenshot({ path, animations: 'disabled', caret: 'hide' });
+  } finally {
+    await context.close().catch(() => {});
+  }
+}
+
 async function lighthouse(url) {
   const { default: lh } = await import('lighthouse');
   const r = await lh(url, { port: PORT, output: 'json', logLevel: 'silent', onlyCategories: ['performance', 'accessibility', 'best-practices'] });
@@ -43,6 +64,7 @@ async function liveOnce(browser, item, attempt, out) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ignoreHTTPSErrors: false });
   const files = {
     'screenshot.png': join(out, 'screenshot.png'),
+    'screenshot-mobile.png': join(out, 'screenshot-mobile.png'),
     'requests.json': join(out, 'requests.json'),
     'axe.json': join(out, 'axe.json'),
     'lighthouse.json': join(out, 'lighthouse.json'),
@@ -84,6 +106,8 @@ async function liveOnce(browser, item, attempt, out) {
     await writeFile(files['requests.json'], JSON.stringify(requests));
     await writeFile(files['headers.json'], JSON.stringify({ status: response?.status(), headers }));
     await context.close();
+
+    await phoneShot(browser, item.appUrl, files['screenshot-mobile.png']).catch(() => errors.push('phone screenshot failed'));
 
     let lighthouseScores;
     if (!SKIP_LH) {

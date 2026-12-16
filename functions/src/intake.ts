@@ -21,6 +21,7 @@ import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/htt
 import { onDocumentWritten } from 'firebase-functions/firestore';
 import { randomUUID } from 'node:crypto';
 import { safeFetch } from './safeFetch.js';
+import { isChairToken } from './previewLogic.js';
 import { CHECK_NAMES, ICON_TYPES, checkApp, checkIcon, checkVideo, withWarning, type CheckName, type CheckResult, type Fetcher } from './urlChecks.js';
 
 /** Inputs each check depends on: a change to any of these re-runs it. */
@@ -198,9 +199,9 @@ export async function assertChair(req: CallableRequest) {
     throw new HttpsError('permission-denied', 'Chairs only');
   }
   const admins = await getFirestore().doc('config/admins').get();
-  const emails: string[] = admins.get('emails') ?? [];
-  if (!emails.includes(String(t.email).toLowerCase())) throw new HttpsError('permission-denied', 'Chairs only');
-  return String(t.email).toLowerCase();
+  const chair = isChairToken(t, admins.get('emails') ?? []);
+  if (!chair) throw new HttpsError('permission-denied', 'Chairs only');
+  return chair;
 }
 
 /** Pairs to re-run, given the chair's request and current check states. */

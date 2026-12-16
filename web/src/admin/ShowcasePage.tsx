@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import { collection, collectionGroup, limit, onSnapshot, orderBy, query, type DocumentData } from 'firebase/firestore';
 import { Link } from 'react-router';
-import { db } from '../firebase';
+import { auth, db } from '../firebase';
 import {
   MONITOR_WORKFLOW_URL,
   approveVersion,
@@ -44,6 +44,7 @@ function compareHref(repoUrl: unknown, from?: string | null, to?: string | null)
  * showcase deploy.
  */
 export default function ShowcasePage() {
+  const previewError = usePreviewSignIn();
   const subs = useCollection('submissions');
   const mons = useCollection('monitor');
   const cfg = useDoc('config/freeze');
@@ -87,6 +88,7 @@ export default function ShowcasePage() {
         app only to fix bugs, and only once you have approved it.
       </p>
 
+      <PreviewPanel error={previewError} />
       <FreezePanel cfg={cfg} active={active} onAct={act} />
       <WindowRequests />
 
@@ -397,5 +399,73 @@ function WindowRequests() {
     <p className="notice" role="status">
       {n.length} update-window request{n.length === 1 ? '' : 's'} from teams ({[...new Set(n)].join(', ')}): answer them on the <Link to="/admin/results">Results</Link> page. Granting one opens a fix window here.
     </p>
+  );
+}
+
+/** Same rule as safeNext in functions/src/previewLogic.ts. */
+const previewNext = (n: string | null) =>
+  n && /^\/preview\/[\w./?=&%-]*$/.test(n) && !n.includes('//') && !n.includes('..') ? n : '/preview/';
+
+/**
+ * The preview sends a chair without a session here (?preview=signin&next=…).
+ * Swap the chair's sign-in for a preview session cookie, then go back.
+ */
+function usePreviewSignIn() {
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('preview') !== 'signin' || !auth.currentUser) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const idToken = await auth.currentUser!.getIdToken();
+        const r = await fetch('/api/previewSession', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken }) });
+        if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${r.status}`);
+        if (!cancelled) location.replace(previewNext(params.get('next')));
+      } catch (e) {
+        if (!cancelled) setError(errText(e));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return error;
+}
+
+/** The chairs' private preview of the showcase, built from real submissions. */
+function PreviewPanel({ error }: { error: string | null }) {
+  const info = useDoc('config/preview');
+  const signingIn = new URLSearchParams(location.search).get('preview') === 'signin';
+  return (
+    <div className="notice">
+      <h2>Preview with real submissions</h2>
+      <p className="small">
+        The showcase filled with every submission not withdrawn, for chairs only. Nothing here is accepted or consented yet:
+        do not share it or its pages.
+      </p>
+      {signingIn && !error && <p role="status">Opening the preview…</p>}
+      {error && (
+        <p className="notice error" role="alert">
+          Could not open the preview: {error}
+        </p>
+      )}
+      {info ? (
+        <p>
+          <a href="/preview/" target="_blank" rel="noopener">
+            <strong>Open preview</strong>
+          </a>{' '}
+          <span className="small">
+            {info.entries} entries, updated {fmt(info.uploadedAt)}.
+          </span>
+        </p>
+      ) : (
+        <p className="small">Not built yet.</p>
+      )}
+      <p className="small">
+        To update it, run <code>npm run preview:showcase</code> in judgekit-app (needs gcloud application-default credentials and
+        the app-showcase folder next to judgekit).
+      </p>
+    </div>
   );
 }

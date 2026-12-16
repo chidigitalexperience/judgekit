@@ -375,7 +375,12 @@ function buildGroups(id: string, sub: DocumentData, audit: DocumentData | undefi
       mark: asMark(live.status),
       check: 'Page loads in a browser',
       result: `HTTP ${ls.status ?? '?'} · ${ls.requests} requests${ls.title ? ` · “${ls.title}”` : ''}`,
-      evidence: <Artifact path={live.artifacts?.screenshot_png} label="Screenshot" />,
+      evidence: (
+        <>
+          <Artifact path={live.artifacts?.screenshot_png} label="Screenshot" />{' '}
+          <Artifact path={live.artifacts?.['screenshot-mobile_png']} label="Phone screenshot" />
+        </>
+      ),
     });
     liveItems.push({
       mark: ls.trackers?.length ? 'warning' : 'info',

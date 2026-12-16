@@ -65,7 +65,7 @@ export const AI_FORM_FIELDS = [
 /** Full outputs each job may upload, with their content types. */
 const ARTIFACTS: Record<AuditKind, Record<string, string>> = {
   scan: { 'gitleaks.json': 'application/json', 'osv.json': 'application/json', 'semgrep.json': 'application/json', 'licence.json': 'application/json' },
-  live: { 'screenshot.png': 'image/png', 'requests.json': 'application/json', 'axe.json': 'application/json', 'lighthouse.json': 'application/json', 'headers.json': 'application/json' },
+  live: { 'screenshot.png': 'image/png', 'screenshot-mobile.png': 'image/png', 'requests.json': 'application/json', 'axe.json': 'application/json', 'lighthouse.json': 'application/json', 'headers.json': 'application/json' },
   ai: {},
 };
 const MAX_ARTIFACT_BYTES = 50 * 1024 ** 2;

@@ -49,6 +49,7 @@ describe('signed out', () => {
     await assertFails(getDoc(doc(db, 'judges/judge-1')));
     await assertFails(getDoc(doc(db, 'taskLinks/t1')));
     await assertFails(getDoc(doc(db, 'config/judging')));
+    await assertFails(getDoc(doc(db, 'config/preview')));
   });
 });
 
@@ -56,6 +57,8 @@ describe('chair on the allowed list', () => {
   it('can read config/admins but not change it', async () => {
     const db = env.authenticatedContext('chair', chair).firestore();
     await assertSucceeds(getDoc(doc(db, 'config/admins')));
+    await assertSucceeds(getDoc(doc(db, 'config/preview')));
+    await assertFails(setDoc(doc(db, 'config/preview'), { entries: 1 }));
     await assertFails(setDoc(doc(db, 'config/admins'), { emails: ['chair@example.org', 'x@example.org'] }));
   });
 

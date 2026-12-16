@@ -107,6 +107,27 @@
         }
       },
       {
+        "source": "/api/previewSession",
+        "function": {
+          "functionId": "previewSession",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/preview",
+        "function": {
+          "functionId": "showcasePreview",
+          "region": "europe-west2"
+        }
+      },
+      {
+        "source": "/preview/**",
+        "function": {
+          "functionId": "showcasePreview",
+          "region": "europe-west2"
+        }
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }
@@ -153,6 +174,15 @@
           {
             "key": "Cache-Control",
             "value": "no-store"
+          }
+        ]
+      },
+      {
+        "source": "/preview/**",
+        "headers": [
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex, nofollow"
           }
         ]
       }

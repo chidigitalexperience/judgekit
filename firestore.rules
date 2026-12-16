@@ -82,6 +82,11 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow write: if false;
     }
+    // When the chairs' private showcase preview was last uploaded (scripts/showcase-preview.mjs).
+    match /config/preview {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
 
     // Judging settings (site URL, deadline, guide link) for email drafts.
     match /config/judging {
